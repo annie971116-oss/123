@@ -1,18 +1,19 @@
-import { GAME_CONFIG } from './config.js?v=4.0';
-import { questionManager } from './data/questions.js?v=4.0';
-import { AudioSystem } from './core/AudioSystem.js?v=4.0';
-import { GameLoop } from './core/GameLoop.js?v=4.0';
-import { RoomManager } from './systems/RoomManager.js?v=4.0';
-import { AISystem } from './systems/AISystem.js?v=4.0';
-import { Player } from './entities/Player.js?v=4.0';
-import { Board } from './entities/Board.js?v=4.0';
-import { HUD } from './ui/HUD.js?v=4.0';
-import { QuizModal } from './ui/QuizModal.js?v=4.0';
-import { Menu } from './ui/Menu.js?v=4.0';
+import { GAME_CONFIG } from './config.js?v=5.0';
+import { questionManager } from './data/questions.js?v=5.0';
+import { AudioSystem } from './core/AudioSystem.js?v=5.0';
+import { GameLoop } from './core/GameLoop.js?v=5.0';
+import { RoomManager } from './systems/RoomManager.js?v=5.0';
+import { AISystem } from './systems/AISystem.js?v=5.0';
+import { Player } from './entities/Player.js?v=5.0';
+import { Board } from './entities/Board.js?v=5.0';
+import { HUD } from './ui/HUD.js?v=5.0';
+import { QuizModal } from './ui/QuizModal.js?v=5.0';
+import { Menu } from './ui/Menu.js?v=5.0';
 
 /**
- * 貓狗大戰：常識地盤爭奪戰 - 主控制器 (Main Application Controller)
- * 50 塊均勻地盤、六大主題關卡、無分數純佔地盤規則、5分鐘精準對決
+ * 貓狗大戰：知識王蛇梯棋 - 主控制器 (Main Application Controller)
+ * 100 格蛇梯棋、骰子決定步數、知識王題庫作答 (題目上方顯示題目類型)
+ * 答對待在格子上並觸發梯子/小蛇、答錯退回原本格子、最先到達第 100 格者獲勝 (無技能)
  */
 class GameApp {
   constructor() {
@@ -20,22 +21,17 @@ class GameApp {
     this.roomManager = new RoomManager();
 
     this.hud = new HUD({
-      onItemClick: (itemType) => this.handleItemUse(itemType),
       onReturnMenuClick: () => this.quitToMainMenu(),
     });
 
     this.boardEl = document.getElementById('game-board');
-    this.board = new Board(this.boardEl);
+    this.boardSvgEl = document.getElementById('board-svg-overlay');
+    this.board = new Board(this.boardEl, this.boardSvgEl);
 
-    this.quizModal = new QuizModal({
-      onTimeUp: () => {},
-    });
+    this.quizModal = new QuizModal();
 
     this.gameLoop = new GameLoop({
-      onTick: (remainingSeconds) => this.tick(remainingSeconds),
-      onTimeUp: () => this.handleTimeUp(),
-      onUpdate: (dt) => this.update(dt),
-      onRender: () => {},
+      onTick: (elapsedSeconds) => this.hud.updateTimer(elapsedSeconds),
     });
 
     this.menu = new Menu({
@@ -44,9 +40,16 @@ class GameApp {
       onStartGame: (params) => this.startGame(params),
     });
 
+    // 骰子控制介面 DOM
+    this.diceCubeEl = document.getElementById('dice-cube');
+    this.diceFaceEl = document.getElementById('dice-face');
+    this.diceStatusTitleEl = document.getElementById('dice-status-title');
+    this.diceStatusDescEl = document.getElementById('dice-status-desc');
+    this.btnRollDice = document.getElementById('btn-roll-dice');
+
     // 對戰狀態
     this.gameMode = 'ai'; // 'ai' | 'online' | 'hotseat'
-    this.selectedStage = 'all'; // 'all' | 'life' | 'nature' | 'world' | 'anime' | 'food'
+    this.selectedStage = 'all';
     this.aiDifficulty = 'normal';
     this.myFaction = 'cat';
     this.opponentFaction = 'dog';
@@ -54,15 +57,20 @@ class GameApp {
     this.opponentPlayer = null;
     this.players = {};
     this.currentTurnFaction = 'cat';
+    this.highlightedTileNum = null;
     this.isHost = true;
     this.isGameOver = false;
-    this.isAnsweringQuiz = false;
+    this.isTurnBusy = false;
 
-    // AI 對手系統
     this.aiSystem = null;
+    this.aiPendingTimer = null;
 
-    // 定期隨機黃金急迫搶答計時器
-    this.goldenSpawnTimer = 0;
+    this.initDiceListener();
+    window.addEventListener('resize', () => {
+      if (!this.isGameOver && this.board.tiles.length > 0) {
+        this.board.drawSnakesAndLaddersSVG();
+      }
+    });
   }
 
   init() {
@@ -71,17 +79,31 @@ class GameApp {
     this.menu.showMenu();
   }
 
+  initDiceListener() {
+    if (this.btnRollDice) {
+      this.btnRollDice.addEventListener('click', () => {
+        if (this.isGameOver || this.isTurnBusy) return;
+        this.handleHumanRollClick();
+      });
+    }
+  }
+
   /**
-   * 初始化「回到主畫面」操作按鈕 (點擊直接結束遊戲回到主選單)
+   * 初始化「回到主畫面」按鈕與確認彈窗
    */
   initQuitModal() {
-    const btnQuitGame = document.getElementById('btn-return-menu') || document.getElementById('btn-quit-game');
+    const btnQuitGame = document.getElementById('btn-return-menu');
     if (btnQuitGame) {
       btnQuitGame.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.audio.playClick();
-        this.quitToMainMenu();
+        const quitModal = document.getElementById('quit-modal');
+        if (quitModal) {
+          quitModal.classList.remove('hidden');
+        } else {
+          this.quitToMainMenu();
+        }
       });
     }
 
@@ -89,6 +111,8 @@ class GameApp {
     if (btnConfirmQuit) {
       btnConfirmQuit.addEventListener('click', () => {
         this.audio.playClick();
+        const quitModal = document.getElementById('quit-modal');
+        if (quitModal) quitModal.classList.add('hidden');
         this.quitToMainMenu();
       });
     }
@@ -96,6 +120,7 @@ class GameApp {
     const btnCancelQuit = document.getElementById('btn-cancel-quit');
     if (btnCancelQuit) {
       btnCancelQuit.addEventListener('click', () => {
+        this.audio.playClick();
         const quitModal = document.getElementById('quit-modal');
         if (quitModal) quitModal.classList.add('hidden');
       });
@@ -103,51 +128,62 @@ class GameApp {
   }
 
   /**
-   * 放棄本局對戰直接回到主選單
+   * 立即結束戰局並返回主畫面
    */
   quitToMainMenu() {
     this.isGameOver = true;
-    this.isAnsweringQuiz = false;
+    this.isTurnBusy = false;
 
-    this.gameLoop.stop();
+    if (this.aiPendingTimer) {
+      clearTimeout(this.aiPendingTimer);
+      this.aiPendingTimer = null;
+    }
     if (this.aiSystem) {
       this.aiSystem.stop();
       this.aiSystem = null;
     }
 
-    if (this.quizModal && typeof this.quizModal.close === 'function') {
-      this.quizModal.close();
-    }
+    this.gameLoop.stop();
     this.audio.stopBGM();
-
-    if (this.gameMode === 'online') {
-      try {
-        this.roomManager.send({
-          type: 'REMOTE_SURRENDER',
-          senderFaction: this.myFaction,
-        });
-      } catch (e) {}
-      this.roomManager.cleanup();
-    }
+    this.quizModal.close();
 
     const quitModal = document.getElementById('quit-modal');
     if (quitModal) quitModal.classList.add('hidden');
+
+    const gameOverModal = document.getElementById('gameover-modal');
+    if (gameOverModal) gameOverModal.classList.add('hidden');
+
+    if (this.gameMode === 'online' && this.roomManager.isConnected) {
+      try {
+        this.roomManager.send({ type: 'REMOTE_SURRENDER' });
+      } catch (e) {}
+      this.roomManager.cleanup();
+    }
 
     this.menu.showMenu();
   }
 
   /**
-   * 啟動新戰局
+   * 啟動新蛇梯棋戰局
    */
-  startGame({ mode, stage = 'all', aiDifficulty = 'normal', avatar, roomCode, isHost = true }) {
+  startGame({ mode, stage = 'all', aiDifficulty = 'normal', avatar = 'cat', isHost = true }) {
     this.gameMode = mode;
     this.selectedStage = stage;
     this.aiDifficulty = aiDifficulty;
     this.isHost = isHost;
     this.isGameOver = false;
-    this.isAnsweringQuiz = false;
+    this.isTurnBusy = false;
+    this.highlightedTileNum = null;
 
-    // 設定題目主題與板塊主題
+    if (this.aiPendingTimer) {
+      clearTimeout(this.aiPendingTimer);
+      this.aiPendingTimer = null;
+    }
+    if (this.aiSystem) {
+      this.aiSystem.stop();
+      this.aiSystem = null;
+    }
+
     questionManager.setTheme(this.selectedStage);
     questionManager.resetSession();
     this.board.setTheme(this.selectedStage);
@@ -163,10 +199,10 @@ class GameApp {
   }
 
   /**
-   * 單人電腦對抗模式配置
+   * 單人電腦對抗模式
    */
   setupAIGame({ avatar }) {
-    this.myFaction = avatar; // 'cat' 或 'dog'
+    this.myFaction = avatar;
     this.opponentFaction = avatar === 'cat' ? 'dog' : 'cat';
 
     this.myPlayer = new Player(this.myFaction);
@@ -175,35 +211,28 @@ class GameApp {
       [this.myFaction]: this.myPlayer,
       [this.opponentFaction]: this.opponentPlayer,
     };
-    this.player1 = this.myPlayer;
-    this.player2 = this.opponentPlayer;
     this.currentTurnFaction = this.myFaction;
 
-    this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
-    this.hud.updateTurnBadge(this.currentTurnFaction, this.gameMode, this.myFaction);
-    this.hud.setStageTheme(this.selectedStage);
-
     this.board.generate(this.selectedStage);
+    this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
+    this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
     this.renderBoard();
+    this.updateDicePanel();
 
-    this.gameLoop.start(GAME_CONFIG.MATCH_DURATION_SECONDS);
-
-    // AI 對手獨立背景決策器
-    this.aiSystem = new AISystem(
-      this.board,
-      this.opponentPlayer,
-      (targetTile, isCorrect) => this.handleAIMove(targetTile, isCorrect),
-      this.aiDifficulty,
-      (itemType, targetTile) => this.handleAIUseItem(itemType, targetTile)
-    );
+    this.gameLoop.start();
+    this.aiSystem = new AISystem(this.aiDifficulty);
     this.aiSystem.start();
 
-    const themeName = GAME_CONFIG.THEMES[this.selectedStage]?.name || '全能知識王';
-    this.hud.showCombatBanner(`🐾 關卡【${themeName}】開打！點擊綠框相鄰方格搶攻 50 格地盤！`, 'info', 4000);
+    const themeName = GAME_CONFIG.THEMES[this.selectedStage]?.name || '全能知識王擂台';
+    this.hud.showCombatBanner(
+      `🎲 【${themeName}】蛇梯棋開跑！擲骰前進並答對題目，最先抵達第 100 格獲勝！`,
+      'info',
+      4500
+    );
   }
 
   /**
-   * 雙人同機輪流對抗模式
+   * 雙人同機輪流對戰模式
    */
   setupHotseatGame({ avatar }) {
     this.myFaction = avatar;
@@ -215,30 +244,26 @@ class GameApp {
       [this.myFaction]: this.myPlayer,
       [this.opponentFaction]: this.opponentPlayer,
     };
-    this.player1 = this.myPlayer;
-    this.player2 = this.opponentPlayer;
     this.currentTurnFaction = this.myFaction;
 
-    this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
-    this.hud.updateTurnBadge(this.currentTurnFaction, this.gameMode, this.myFaction);
-    this.hud.setStageTheme(this.selectedStage);
-
     this.board.generate(this.selectedStage);
+    this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
+    this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
     this.renderBoard();
+    this.updateDicePanel();
 
-    this.gameLoop.start(GAME_CONFIG.MATCH_DURATION_SECONDS);
-    this.hud.showCombatBanner('👥 雙人同機模式！雙方輪流交替點擊相鄰地盤作答爭奪！', 'info', 4000);
+    this.gameLoop.start();
+    this.hud.showCombatBanner(
+      '👥 雙人同機蛇梯棋開始！雙方輪流擲骰並作答，最先抵達第 100 格獲勝！',
+      'info',
+      4500
+    );
   }
 
   /**
-   * 雙人線上 P2P 即時同步配置 (兩台裝置同時搶地)
+   * 雙人線上 P2P 即時對戰模式
    */
   setupOnlineGame({ avatar, isHost }) {
-    if (this.aiSystem) {
-      this.aiSystem.stop();
-      this.aiSystem = null;
-    }
-
     this.isHost = isHost;
     this.myFaction = avatar;
     this.opponentFaction = avatar === 'cat' ? 'dog' : 'cat';
@@ -249,48 +274,43 @@ class GameApp {
       [this.myFaction]: this.myPlayer,
       [this.opponentFaction]: this.opponentPlayer,
     };
-    this.player1 = this.myPlayer;
-    this.player2 = this.opponentPlayer;
+
+    // 房主先行擲骰
+    this.currentTurnFaction = isHost ? this.myFaction : this.opponentFaction;
 
     this.roomManager.onMessageCallback = (msg) => this.handleNetworkMessage(msg);
     this.roomManager.onDisconnectedCallback = () => {
-      this.hud.showCombatBanner('⚠️ 對手已中斷連線！', 'bomb', 6000);
+      if (!this.isGameOver) {
+        this.hud.showCombatBanner('⚠️ 對手已中斷連線！', 'bomb', 6000);
+      }
     };
 
-    if (isHost) {
-      // 房主生成 50 格棋盤結構
-      this.board.generate(this.selectedStage);
+    this.board.generate(this.selectedStage);
+    this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
+    this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
+    this.renderBoard();
+    this.updateDicePanel();
+    this.gameLoop.start();
 
-      // 廣播初始棋盤結構與選定主題至訪客端
+    if (isHost) {
       this.roomManager.send({
         type: 'GAME_SYNC_START',
         stage: this.selectedStage,
-        tiles: this.board.exportTiles(),
         hostFaction: this.myFaction,
         guestFaction: this.opponentFaction,
       });
-
-      this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
-      this.hud.updateTurnBadge(this.myFaction, this.gameMode, this.myFaction);
-      this.hud.setStageTheme(this.selectedStage);
-      this.renderBoard();
-      this.gameLoop.start(GAME_CONFIG.MATCH_DURATION_SECONDS);
-
-      this.hud.showCombatBanner('⚡ 雙人即時對戰開始！雙方「同時搶地」，速度決定地盤！', 'golden', 4000);
+      this.hud.showCombatBanner('🎲 雙人線上蛇梯棋開戰！由房主先擲骰！', 'golden', 4000);
     } else {
-      this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
-      this.hud.updateTurnBadge(this.myFaction, this.gameMode, this.myFaction);
-      this.hud.showCombatBanner('🟢 連線成功！正在同步棋盤與主題，即刻開戰...', 'info', 3000);
-
       this.roomManager.send({ type: 'REQUEST_SYNC_START' });
+      this.hud.showCombatBanner('🟢 連線成功！等待房主先行擲骰！', 'info', 3500);
     }
   }
 
   /**
-   * 處理線上網絡同步訊息
+   * 處理線上 P2P 同步訊息
    */
-  handleNetworkMessage(msg) {
-    if (this.isGameOver) return;
+  async handleNetworkMessage(msg) {
+    if (this.isGameOver || !msg) return;
 
     switch (msg.type) {
       case 'REQUEST_SYNC_START': {
@@ -298,7 +318,6 @@ class GameApp {
           this.roomManager.send({
             type: 'GAME_SYNC_START',
             stage: this.selectedStage,
-            tiles: this.board.exportTiles(),
             hostFaction: this.myFaction,
             guestFaction: this.opponentFaction,
           });
@@ -308,19 +327,11 @@ class GameApp {
 
       case 'GAME_SYNC_START': {
         if (!this.isHost) {
-          this.gameMode = 'online';
-          this.isGameOver = false;
-          this.isAnsweringQuiz = false;
-          this.menu.hideMenu();
-          this.audio.startBGM();
-
-          // 同步關卡主題
           this.selectedStage = msg.stage || 'all';
           questionManager.setTheme(this.selectedStage);
           this.board.setTheme(this.selectedStage);
           this.hud.setStageTheme(this.selectedStage);
 
-          // 訪客陣營分配
           this.myFaction = msg.guestFaction;
           this.opponentFaction = msg.hostFaction;
 
@@ -330,529 +341,489 @@ class GameApp {
             [this.myFaction]: this.myPlayer,
             [this.opponentFaction]: this.opponentPlayer,
           };
-          this.player1 = this.myPlayer;
-          this.player2 = this.opponentPlayer;
+          this.currentTurnFaction = this.opponentFaction; // 房主先攻
 
-          this.board.importTiles(msg.tiles);
+          this.board.generate(this.selectedStage);
           this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
-          this.hud.updateTurnBadge(this.myFaction, this.gameMode, this.myFaction);
+          this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
           this.renderBoard();
-          this.gameLoop.start(GAME_CONFIG.MATCH_DURATION_SECONDS);
-
-          const factionName = this.myFaction === 'cat' ? '🐱 喵喵陣營' : '🐶 汪汪陣營';
-          this.hud.showCombatBanner(`⚡ 棋盤同步完成！你是【${factionName}】，「同時搶地盤」全面開戰！`, 'golden', 4000);
+          this.updateDicePanel();
         }
         break;
       }
 
-      case 'TILE_CONTEST_START': {
-        const tile = this.board.tiles.find((t) => t.id === msg.tileId);
-        if (tile) {
-          tile.contestedBy = msg.factionId;
-          this.renderBoard();
-        }
+      case 'SNL_DICE_ROLLED': {
+        const remoteActor = this.players[msg.factionId];
+        if (!remoteActor) break;
+        this.isTurnBusy = true;
+        this.updateDicePanel();
+        this.hud.showCombatBanner(
+          `${remoteActor.faction.avatar} 對手擲出了 ${msg.dice} 點，正在前往第 #${msg.landedPos} 格並作答題目...`,
+          'info',
+          3500
+        );
+        await this.animateDice(msg.dice);
+        await this.animateHop(remoteActor, msg.prevPos, msg.landedPos);
         break;
       }
 
-      case 'TILE_CLAIM_RESOLVED': {
-        const tile = this.board.tiles.find((t) => t.id === msg.tileId);
-        if (!tile) return;
+      case 'SNL_TURN_RESOLVED': {
+        const remoteActor = this.players[msg.factionId];
+        if (!remoteActor) break;
 
-        tile.contestedBy = null;
-        const actor = this.players[msg.factionId];
+        remoteActor.correctCount = msg.correctCount;
+        remoteActor.wrongCount = msg.wrongCount;
 
         if (msg.correct) {
-          this.audio.playClaimTerritory();
-          tile.owner = msg.factionId;
-
-          if (actor) {
-            actor.claimedTileIds.add(tile.id);
-            if (typeof msg.actorCombo === 'number') {
-              actor.combo = msg.actorCombo;
+          remoteActor.position = msg.landedPos;
+          if (msg.finalPos !== msg.landedPos) {
+            if (msg.finalPos > msg.landedPos) {
+              this.audio.playLadder();
+              this.hud.showCombatBanner(
+                `🪜 對手答對並踩中梯子！直上第 #${msg.finalPos} 格！`,
+                'golden',
+                3500
+              );
+            } else {
+              this.audio.playSnake();
+              this.hud.showCombatBanner(
+                `🐍 對手雖然答對，但踩中蛇頭滑落至第 #${msg.finalPos} 格！`,
+                'bomb',
+                3500
+              );
             }
+            await this.sleep(300);
+          } else {
+            this.audio.playCorrect();
+            this.hud.showCombatBanner(
+              `✅ 對手答對了，順利停留在第 #${msg.finalPos} 格！`,
+              'info',
+              2800
+            );
           }
-
-          // 若對手搶佔的是我方的地盤，我方失地
-          if (msg.stolenFrom === this.myFaction) {
-            this.myPlayer.loseTile(tile);
-            this.broadcastMyState();
-          }
-
-          if (msg.isGolden) {
-            tile.clearGoldenFlash();
-            this.hud.showCombatBanner(`⚠️ 對手搶下了【🌟 限時黃金地盤】，獲得強力戰術道具！`, 'golden', 3000);
-          }
-          if (tile.difficulty < 5) tile.difficulty += 1;
+          remoteActor.position = msg.finalPos;
         } else {
-          tile.setCooldown(msg.factionId, GAME_CONFIG.TILE_COOLDOWN_SECONDS);
+          this.audio.playWrong();
+          this.hud.showCombatBanner(
+            `❌ 對手答錯了，退回原本的第 #${msg.prevPos} 格！`,
+            'info',
+            2800
+          );
+          await this.animateRetreat(remoteActor, msg.landedPos, msg.prevPos);
         }
 
+        this.highlightedTileNum = null;
         this.hud.updateStats(this.myPlayer, this.opponentPlayer);
         this.renderBoard();
-        break;
-      }
 
-      case 'PLAYER_STATE_UPDATE': {
-        if (msg.factionId === this.opponentFaction) {
-          if (typeof msg.combo === 'number') this.opponentPlayer.combo = msg.combo;
-          if (Array.isArray(msg.claimedTileIds)) {
-            this.opponentPlayer.claimedTileIds = new Set(msg.claimedTileIds);
-          }
-          this.hud.updateStats(this.myPlayer, this.opponentPlayer);
+        if (msg.didWin || remoteActor.position === 100) {
+          this.handleVictory(remoteActor);
+          return;
         }
-        break;
-      }
 
-      case 'REMOTE_ITEM_USED': {
-        this.applyRemoteItemUsed(msg);
-        break;
-      }
-
-      case 'HOST_TIME_SYNC': {
-        if (!this.isHost && typeof msg.remainingSeconds === 'number') {
-          this.hud.updateTimer(msg.remainingSeconds);
-        }
-        break;
-      }
-
-      case 'REMOTE_TIME_UP': {
-        this.handleTimeUp();
+        this.currentTurnFaction = msg.nextTurn;
+        this.isTurnBusy = false;
+        this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
+        this.updateDicePanel();
         break;
       }
 
       case 'REMOTE_SURRENDER': {
-        this.hud.showCombatBanner('🏆 對手已退出本局戰鬥！你贏得了本局勝利！', 'golden', 5000);
-        setTimeout(() => this.quitToMainMenu(), 2500);
+        this.hud.showCombatBanner('🏆 對手已退出本局戰鬥！', 'golden', 4000);
+        setTimeout(() => this.quitToMainMenu(), 2200);
         break;
       }
     }
   }
 
   /**
-   * 廣播己方權威地盤與連勝狀態至對手端
-   */
-  broadcastMyState() {
-    if (this.gameMode !== 'online') return;
-    try {
-      this.roomManager.send({
-        type: 'PLAYER_STATE_UPDATE',
-        factionId: this.myFaction,
-        combo: this.myPlayer.combo,
-        territories: this.myPlayer.getTerritoryCount(),
-        claimedTileIds: Array.from(this.myPlayer.claimedTileIds),
-      });
-    } catch (e) {}
-  }
-
-  /**
-   * 接收並執行對手施放的戰術道具效果
-   */
-  applyRemoteItemUsed(msg) {
-    const humanPlayer = this.myPlayer;
-
-    if (msg.itemType === 'freeze') {
-      if (humanPlayer.isShielded()) {
-        humanPlayer.consumeShield();
-        this.audio.playShield();
-        this.hud.showCombatBanner('🛡️ 你的金鐘護盾成功抵擋了對手的定身術！', 'info', 3000);
-      } else {
-        humanPlayer.freeze(10);
-        this.audio.playFreeze();
-        this.hud.showCombatBanner('⚠️ 對手發動了【❄️ 定身術】，你被急凍 10 秒無法搶地！', 'freeze', 4000);
-      }
-    } else if (msg.itemType === 'bomb') {
-      const targetTile = this.board.tiles.find((t) => t.id === msg.targetTileId);
-      if (targetTile) {
-        if (humanPlayer.isShielded()) {
-          humanPlayer.consumeShield();
-          this.audio.playShield();
-          this.hud.showCombatBanner('🛡️ 你的金鐘護盾抵擋了對手的轟炸！', 'info', 3000);
-        } else {
-          humanPlayer.loseTile(targetTile);
-          this.board.neutralizeTile(targetTile);
-          this.audio.playBomb();
-          this.hud.showCombatBanner(`⚠️ 轟！對手發動【💣 轟炸】，你失去了【#${targetTile.tileNumber}】號地盤！`, 'bomb', 4000);
-          this.broadcastMyState();
-        }
-      }
-    } else if (msg.itemType === 'shield') {
-      this.opponentPlayer.shield(25);
-      this.hud.showCombatBanner('⚠️ 對手啟動了【🛡️ 金鐘護盾】，25 秒內免疫攻擊！', 'info', 3000);
-    }
-
-    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
-    this.renderBoard();
-  }
-
-  /**
-   * 繪製 50 格均勻棋盤並綁定點擊事件
+   * 繪製 100 格蛇梯棋盤並重新計算 SVG 蛇梯圖層
    */
   renderBoard() {
     if (!this.boardEl) return;
     this.boardEl.innerHTML = '';
 
-    const selectableTiles = this.board.getSelectableTiles(this.myFaction);
-    const selectableSet = new Set(selectableTiles.map((t) => t.id));
-
     for (const tile of this.board.tiles) {
       const el = document.createElement('div');
       tile.element = el;
 
-      const isSelectable = !this.isGameOver && selectableSet.has(tile.id);
-      tile.render(isSelectable);
+      const pawnsHere = [];
+      if (this.myPlayer && this.myPlayer.position === tile.tileNumber) {
+        pawnsHere.push({
+          factionId: this.myPlayer.factionId,
+          avatar: this.myPlayer.faction.avatar,
+          name: this.myPlayer.faction.name,
+        });
+      }
+      if (this.opponentPlayer && this.opponentPlayer.position === tile.tileNumber) {
+        pawnsHere.push({
+          factionId: this.opponentPlayer.factionId,
+          avatar: this.opponentPlayer.faction.avatar,
+          name: this.opponentPlayer.faction.name,
+        });
+      }
 
-      el.addEventListener('click', () => {
-        if (!isSelectable || this.isGameOver || this.isAnsweringQuiz) return;
-        this.audio.playClick();
-        this.handleTileClick(tile);
-      });
-
+      const isHighlighted = this.highlightedTileNum === tile.tileNumber;
+      tile.render(pawnsHere, isHighlighted);
       this.boardEl.appendChild(el);
     }
+
+    // 等待 Grid 排版後繪製 SVG 蛇與梯子
+    requestAnimationFrame(() => {
+      this.board.drawSnakesAndLaddersSVG();
+    });
   }
 
   /**
-   * 每秒時鐘更新與事件檢查
+   * 更新擲骰子控制面板狀態
    */
-  tick(remainingSeconds) {
-    if (this.isGameOver) return;
-    this.hud.updateTimer(remainingSeconds);
+  updateDicePanel() {
+    const actor = this.players[this.currentTurnFaction];
+    if (!actor) return;
 
-    // 房主定期同步計時器給訪客
-    if (this.gameMode === 'online' && this.isHost) {
-      this.roomManager.send({
-        type: 'HOST_TIME_SYNC',
-        remainingSeconds: remainingSeconds,
-      });
-    }
+    const canHumanRoll =
+      !this.isGameOver &&
+      !this.isTurnBusy &&
+      (this.gameMode === 'hotseat' || this.currentTurnFaction === this.myFaction);
 
-    // 限時黃金急迫搶答地盤推進與生成 (每 45 秒嘗試隨機生成一個)
-    this.tickInteractiveEvents();
-  }
-
-  tickInteractiveEvents() {
-    this.goldenSpawnTimer += 1;
-    if (this.goldenSpawnTimer >= 45) {
-      this.goldenSpawnTimer = 0;
-      const goldenTile = this.board.spawnGoldenFlash(20);
-      if (goldenTile) {
-        this.audio.playItemGet();
-        this.hud.showCombatBanner(`🌟【#${goldenTile.tileNumber}】號地盤化身黃金急迫挑戰！限時 20 秒搶答贈道具！`, 'golden', 5000);
-        this.renderBoard();
-      }
-    }
-
-    // 更新倒數中黃金地盤
-    const goldenTile = (typeof this.board.getGoldenTile === 'function')
-      ? this.board.getGoldenTile()
-      : ((typeof this.board.getGoldenFlashTile === 'function') ? this.board.getGoldenFlashTile() : null);
-
-    if (goldenTile && goldenTile.isGoldenFlash) {
-      goldenTile.goldenTimeLeft -= 1;
-      if (goldenTile.goldenTimeLeft <= 0) {
-        goldenTile.clearGoldenFlash();
-        this.renderBoard();
+    if (this.btnRollDice) {
+      this.btnRollDice.disabled = !canHumanRoll;
+      this.btnRollDice.classList.toggle('pulse', canHumanRoll);
+      if (canHumanRoll) {
+        this.btnRollDice.textContent = `🎲 ${actor.faction.avatar} 擲骰子前進！`;
+      } else if (this.isTurnBusy) {
+        this.btnRollDice.textContent = '⏳ 行動進行中...';
       } else {
-        const pill = goldenTile.element?.querySelector('.golden-flash-pill');
-        if (pill) {
-          pill.textContent = `⚡ 限時 ${goldenTile.goldenTimeLeft}s (獎勵道具)`;
-        }
+        this.btnRollDice.textContent = '⏳ 等待對方行動...';
       }
     }
-  }
 
-  update(dt) {
-    if (this.isGameOver) return;
-    if (this.myPlayer && this.opponentPlayer) {
-      this.hud.updateStatuses(this.myPlayer, this.opponentPlayer);
+    if (this.diceStatusTitleEl && !this.isTurnBusy) {
+      this.diceStatusTitleEl.textContent = `${actor.faction.avatar} 目前回合：【${actor.faction.name}】（位於第 ${actor.position} 格）`;
+    }
+    if (this.diceStatusDescEl && !this.isTurnBusy) {
+      this.diceStatusDescEl.textContent = canHumanRoll
+        ? '點擊右側按鈕擲骰子，答對題目留在格子上，答錯退回原格！'
+        : `正在等待 ${actor.faction.name} 擲骰並作答...`;
     }
   }
 
   /**
-   * 玩家點擊地盤發起奪地行動
+   * 玩家點擊擲骰子按鈕
    */
-  async handleTileClick(tile) {
-    if (this.isGameOver || this.isAnsweringQuiz) return;
+  async handleHumanRollClick() {
+    if (this.isGameOver || this.isTurnBusy) return;
+    if (this.gameMode !== 'hotseat' && this.currentTurnFaction !== this.myFaction) return;
 
-    const actingPlayer = this.myPlayer;
-    const opponentPlayer = this.opponentPlayer;
+    const actor = this.players[this.currentTurnFaction];
+    if (!actor) return;
 
-    // 檢查玩家是否正處於被冰凍狀態
-    if (actingPlayer.isFrozen()) {
-      const remainingSec = actingPlayer.getFrozenSecondsRemaining();
-      this.hud.showCombatBanner(`🧊 你正處於冰凍定身狀態中！請等待 ${remainingSec} 秒解凍！`, 'freeze', 2000);
-      return;
+    this.isTurnBusy = true;
+    this.updateDicePanel();
+
+    const dice = Math.floor(Math.random() * 6) + 1;
+    const prevPos = actor.position;
+    const landedPos = Math.min(GAME_CONFIG.TOTAL_TILES, prevPos + dice);
+
+    actor.prevPosition = prevPos;
+    actor.lastDice = dice;
+
+    if (this.diceStatusTitleEl) {
+      this.diceStatusTitleEl.textContent = `${actor.faction.avatar} 【${actor.faction.name}】擲出了 ${dice} 點！`;
+    }
+    if (this.diceStatusDescEl) {
+      this.diceStatusDescEl.textContent = `從第 #${prevPos} 格前進至第 #${landedPos} 格...`;
     }
 
-    // 檢查該地盤是否已被對手搶先點擊正在作答爭奪中
-    if (tile.contestedBy && tile.contestedBy !== this.myFaction) {
-      this.hud.showCombatBanner('⚔️ 對手正在搶奪這塊地盤！快去進攻別塊！', 'info', 2000);
-      return;
-    }
-
-    this.isAnsweringQuiz = true;
-    tile.contestedBy = this.myFaction;
-
-    // 若為線上模式，立即通知對手此地盤進入爭奪鎖定
     if (this.gameMode === 'online') {
       this.roomManager.send({
-        type: 'TILE_CONTEST_START',
-        tileId: tile.id,
-        factionId: this.myFaction,
+        type: 'SNL_DICE_ROLLED',
+        factionId: actor.factionId,
+        dice,
+        prevPos,
+        landedPos,
       });
     }
 
-    const isGolden = tile.isGoldenFlash;
-    const previousOwner = tile.owner;
-    // 依據地盤的主題與難度抽題
-    const question = questionManager.getUniqueQuestion(tile.difficulty, tile.category);
+    // 1. 骰子滾動動畫
+    await this.animateDice(dice);
+    if (this.isGameOver) return;
 
-    // 彈出四選一常識作答彈窗
-    const result = await this.quizModal.askQuestion(question, tile, actingPlayer.factionId);
+    // 2. 棋子逐格跳躍移動
+    await this.animateHop(actor, prevPos, landedPos);
+    if (this.isGameOver) return;
 
-    // 解除該格爭奪狀態
-    tile.contestedBy = null;
+    // 3. 抵達格子後彈出知識王題目
+    const landedTile = this.board.getTileByNumber(landedPos);
+    const question = questionManager.getUniqueQuestion(landedTile.difficulty);
 
+    const result = await this.quizModal.askQuestion(question, landedTile, actor.factionId, prevPos);
+    if (this.isGameOver) return;
+
+    // 4. 判定答題結果：答對留在格子（並檢查蛇/梯），答錯回到原本格子
     if (result.correct) {
-      this.audio.playClaimTerritory();
+      actor.correctCount += 1;
+      actor.position = landedPos;
 
-      // 若為反奪地盤，對手失地
-      if (this.gameMode !== 'online' && tile.owner === opponentPlayer.factionId) {
-        opponentPlayer.loseTile(tile);
-      }
-
-      actingPlayer.claimTile(tile);
-      tile.owner = actingPlayer.factionId;
-
-      if (isGolden) {
-        tile.clearGoldenFlash();
-        const itemPool = ['freeze', 'bomb', 'shield'];
-        const droppedItem = itemPool[Math.floor(Math.random() * itemPool.length)];
-        actingPlayer.addItem(droppedItem);
-
-        const itemNames = { freeze: '❄️ 定身術', bomb: '💣 轟炸', shield: '🛡️ 金鐘護盾' };
-        this.audio.playItemGet();
+      if (landedTile.ladderTo) {
+        actor.ladderCount += 1;
+        const targetUp = landedTile.ladderTo;
+        this.audio.playLadder();
         this.hud.showCombatBanner(
-          `🎉 成功佔領黃金地盤！獲得強力戰術道具【${itemNames[droppedItem]}】！`,
+          `🪜 太幸運啦！${actor.faction.avatar} 答對並踩中梯子，直上第 #${targetUp} 格！`,
           'golden',
-          4000
+          3800
+        );
+        await this.sleep(400);
+        if (this.isGameOver) return;
+        actor.position = targetUp;
+      } else if (landedTile.snakeTo) {
+        actor.snakeCount += 1;
+        const targetDown = landedTile.snakeTo;
+        this.audio.playSnake();
+        this.hud.showCombatBanner(
+          `🐍 哎呀！${actor.faction.avatar} 留在第 #${landedPos} 格遇到小蛇，滑落至第 #${targetDown} 格！`,
+          'bomb',
+          3800
+        );
+        await this.sleep(400);
+        if (this.isGameOver) return;
+        actor.position = targetDown;
+      } else {
+        this.hud.showCombatBanner(
+          `✅ 答對了！${actor.faction.avatar} 成功待在第 #${landedPos} 格！`,
+          'info',
+          2800
         );
       }
-
-      if (tile.difficulty < 5) tile.difficulty += 1;
-
-      const combo = actingPlayer.addCombo();
-      if (combo === 2) {
-        actingPlayer.addItem('bomb');
-        this.audio.playItemGet();
-        this.hud.showCombatBanner('🔥 答對 2 連勝！獲得【💣 轟炸】戰術道具！', 'info', 3000);
-      } else if (combo === 3) {
-        actingPlayer.addItem('freeze');
-        this.audio.playCombo();
-        this.hud.showCombatBanner('🔥🔥🔥 3 連勝狂熱！額外獲得【❄️ 定身術】道具！', 'golden', 4000);
-      }
     } else {
-      // 答錯處理：無倒扣分數，進入 15 秒冷卻
-      if (actingPlayer.isShielded()) {
-        actingPlayer.consumeShield();
-        this.audio.playShield();
-        this.hud.showCombatBanner('🛡️ 金鐘護盾生效！免除答錯冷卻懲罰！', 'info', 3000);
-      } else {
-        tile.setCooldown(actingPlayer.factionId, GAME_CONFIG.TILE_COOLDOWN_SECONDS);
-        this.hud.showCombatBanner('❌ 答錯了！該地盤進入 15 秒冷卻，暫時無法佔領！', 'info', 2500);
-      }
-      actingPlayer.resetCombo();
+      actor.wrongCount += 1;
+      this.hud.showCombatBanner(
+        `❌ 答錯了！${actor.faction.avatar} 退回原本的第 #${prevPos} 格！`,
+        'bomb',
+        3000
+      );
+      await this.animateRetreat(actor, landedPos, prevPos);
+      if (this.isGameOver) return;
     }
 
-    // 線上對抗即時同步地盤奪取狀態
+    this.highlightedTileNum = null;
+    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
+    this.renderBoard();
+
+    const didWin = actor.position >= GAME_CONFIG.TOTAL_TILES;
+    const nextTurn = actor.factionId === 'cat' ? 'dog' : 'cat';
+
     if (this.gameMode === 'online') {
       this.roomManager.send({
-        type: 'TILE_CLAIM_RESOLVED',
-        tileId: tile.id,
-        factionId: this.myFaction,
+        type: 'SNL_TURN_RESOLVED',
+        factionId: actor.factionId,
         correct: result.correct,
-        isGolden: isGolden,
-        stolenFrom: (result.correct && previousOwner === this.opponentFaction) ? this.opponentFaction : null,
-        actorTerritories: actingPlayer.getTerritoryCount(),
-        actorCombo: actingPlayer.combo,
-        actorClaimedTileIds: Array.from(actingPlayer.claimedTileIds),
+        prevPos,
+        landedPos,
+        finalPos: actor.position,
+        correctCount: actor.correctCount,
+        wrongCount: actor.wrongCount,
+        didWin,
+        nextTurn,
       });
-      this.broadcastMyState();
     }
 
-    // 同機模式下輪替行動
-    if (this.gameMode === 'hotseat') {
-      this.currentTurnFaction = this.currentTurnFaction === 'cat' ? 'dog' : 'cat';
-      this.myFaction = this.currentTurnFaction;
+    if (didWin) {
+      this.handleVictory(actor);
+      return;
     }
 
-    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
-    this.hud.updateTurnBadge(this.myFaction, this.gameMode, this.myFaction);
+    // 切換回合
+    this.currentTurnFaction = nextTurn;
+    this.isTurnBusy = false;
+    this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
+    this.updateDicePanel();
 
-    this.isAnsweringQuiz = false;
-    this.renderBoard();
+    if (this.gameMode === 'ai' && this.currentTurnFaction === this.opponentFaction) {
+      this.runAITurn();
+    }
   }
 
   /**
-   * 玩家點擊使用戰術道具 (定身術、轟炸、金牌護盾)
+   * 電腦 AI 回合自動流程：擲骰 -> 跳步 -> 知識王判定 -> 停留/爬梯/滑蛇或退回原格
    */
-  handleItemUse(itemType) {
-    if (this.isGameOver) return;
+  runAITurn() {
+    if (this.isGameOver || !this.aiSystem || this.gameMode !== 'ai') return;
 
-    const myPlayer = this.myPlayer;
-    const opponentPlayer = this.opponentPlayer;
+    this.isTurnBusy = true;
+    this.updateDicePanel();
 
-    if (myPlayer.isFrozen()) {
-      this.hud.showCombatBanner('🧊 你當前正處於冰凍狀態，無法施放技能！', 'freeze', 2000);
-      return;
-    }
+    const rollDelay = this.aiSystem.getRollDelay();
+    this.aiPendingTimer = setTimeout(async () => {
+      if (this.isGameOver) return;
 
-    if (!myPlayer.hasItem(itemType)) {
-      this.hud.showCombatBanner('⚠️ 此道具數量不足！連勝答對或搶答黃金地盤可獲取！', 'info', 2000);
-      return;
-    }
+      const aiPlayer = this.opponentPlayer;
+      const dice = Math.floor(Math.random() * 6) + 1;
+      const prevPos = aiPlayer.position;
+      const landedPos = Math.min(GAME_CONFIG.TOTAL_TILES, prevPos + dice);
 
-    myPlayer.useItem(itemType);
+      if (this.diceStatusTitleEl) {
+        this.diceStatusTitleEl.textContent = `${aiPlayer.faction.avatar} 電腦【${aiPlayer.faction.name}】擲出了 ${dice} 點！`;
+      }
+      if (this.diceStatusDescEl) {
+        this.diceStatusDescEl.textContent = `前往第 #${landedPos} 格並挑戰知識王題目中...`;
+      }
 
-    if (this.gameMode === 'online') {
-      let targetTileId = null;
-      if (itemType === 'bomb') {
-        const opponentTiles = this.board.tiles.filter((t) => t.owner === this.opponentFaction && !t.isBase);
-        if (opponentTiles.length > 0) {
-          targetTileId = opponentTiles[Math.floor(Math.random() * opponentTiles.length)].id;
+      await this.animateDice(dice);
+      if (this.isGameOver) return;
+
+      await this.animateHop(aiPlayer, prevPos, landedPos);
+      if (this.isGameOver) return;
+
+      const landedTile = this.board.getTileByNumber(landedPos);
+      const question = questionManager.getUniqueQuestion(landedTile.difficulty);
+
+      this.hud.showCombatBanner(
+        `🤖 電腦到達第 #${landedPos} 格（${question.categoryIcon} ${question.categoryName}），思考作答中...`,
+        'info',
+        2500
+      );
+
+      await this.sleep(this.aiSystem.getAnswerDelay());
+      if (this.isGameOver) return;
+
+      const isCorrect = this.aiSystem.decideAnswer(question.difficulty);
+
+      if (isCorrect) {
+        aiPlayer.correctCount += 1;
+        aiPlayer.position = landedPos;
+
+        if (landedTile.ladderTo) {
+          aiPlayer.ladderCount += 1;
+          this.audio.playLadder();
+          this.hud.showCombatBanner(
+            `🪜 電腦答對了第 #${landedPos} 格【${question.categoryName}】，踩中梯子爬升至第 #${landedTile.ladderTo} 格！`,
+            'golden',
+            3500
+          );
+          await this.sleep(400);
+          if (this.isGameOver) return;
+          aiPlayer.position = landedTile.ladderTo;
+        } else if (landedTile.snakeTo) {
+          aiPlayer.snakeCount += 1;
+          this.audio.playSnake();
+          this.hud.showCombatBanner(
+            `🐍 電腦答對了第 #${landedPos} 格，但不慎踩中蛇頭滑落至第 #${landedTile.snakeTo} 格！`,
+            'info',
+            3500
+          );
+          await this.sleep(400);
+          if (this.isGameOver) return;
+          aiPlayer.position = landedTile.snakeTo;
+        } else {
+          this.audio.playCorrect();
+          this.hud.showCombatBanner(
+            `✅ 電腦答對【${question.categoryName}】題目，穩穩待在第 #${landedPos} 格！`,
+            'info',
+            2800
+          );
         }
-      }
-      this.roomManager.send({
-        type: 'REMOTE_ITEM_USED',
-        itemType: itemType,
-        senderFaction: this.myFaction,
-        targetTileId: targetTileId,
-      });
-    }
-
-    if (itemType === 'freeze') {
-      this.audio.playFreeze();
-      opponentPlayer.freeze(10);
-      this.hud.showCombatBanner('❄️ 施放【定身術】！對手已被冰凍急凍 10 秒！全力擴張！', 'freeze', 3500);
-    } else if (itemType === 'bomb') {
-      const opponentTiles = this.board.tiles.filter((t) => t.owner === this.opponentFaction && !t.isBase);
-      if (opponentTiles.length === 0) {
-        this.hud.showCombatBanner('💣 對手尚無佔領地盤可轟炸！道具已回收', 'info', 2500);
-        myPlayer.addItem('bomb');
       } else {
-        const target = opponentTiles[Math.floor(Math.random() * opponentTiles.length)];
-        opponentPlayer.loseTile(target);
-        this.board.neutralizeTile(target);
-        this.audio.playBomb();
+        aiPlayer.wrongCount += 1;
+        this.audio.playWrong();
         this.hud.showCombatBanner(
-          `💣 轟！成功炸毀對手的【#${target.tileNumber}】號地盤，重置為中立！`,
-          'bomb',
-          3500
+          `❌ 哈哈！電腦答錯了【${question.categoryName}】題目，退回第 #${prevPos} 格！`,
+          'golden',
+          3200
         );
+        await this.animateRetreat(aiPlayer, landedPos, prevPos);
+        if (this.isGameOver) return;
       }
-    } else if (itemType === 'shield') {
-      myPlayer.shield(25);
-      this.audio.playShield();
-      this.hud.showCombatBanner('🛡️ 金鐘護盾啟動！25 秒內抵擋對手攻擊並免除答錯冷卻！', 'info', 3500);
-    }
 
-    this.broadcastMyState();
-    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
-    this.renderBoard();
+      this.highlightedTileNum = null;
+      this.hud.updateStats(this.myPlayer, this.opponentPlayer);
+      this.renderBoard();
+
+      if (aiPlayer.position >= GAME_CONFIG.TOTAL_TILES) {
+        this.handleVictory(aiPlayer);
+        return;
+      }
+
+      // 輪回玩家
+      this.currentTurnFaction = this.myFaction;
+      this.isTurnBusy = false;
+      this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
+      this.updateDicePanel();
+    }, rollDelay);
   }
 
   /**
-   * AI 電腦對手發動戰術技能回呼
+   * 骰子翻滾動畫 (顯示點數圖案 ⚀~⚅)
    */
-  handleAIUseItem(itemType, targetTile) {
-    if (this.isGameOver) return;
+  async animateDice(finalValue) {
+    const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+    this.audio.playDice();
+    if (this.diceCubeEl) this.diceCubeEl.classList.add('rolling');
 
-    const humanPlayer = this.myPlayer;
-
-    if (itemType === 'freeze') {
-      if (humanPlayer.isShielded()) {
-        humanPlayer.consumeShield();
-        this.audio.playShield();
-        this.hud.showCombatBanner('🛡️ 你的金鐘護盾成功抵擋了對手的定身術！', 'info', 3000);
-      } else {
-        humanPlayer.freeze(10);
-        this.audio.playFreeze();
-        this.hud.showCombatBanner('⚠️ 糟糕！對手發動了【❄️ 定身術】，你被急凍 10 秒無法搶地！', 'freeze', 4000);
-      }
-    } else if (itemType === 'bomb' && targetTile) {
-      if (humanPlayer.isShielded()) {
-        humanPlayer.consumeShield();
-        this.audio.playShield();
-        this.hud.showCombatBanner('🛡️ 你的金鐘護盾抵擋了對手的轟炸！', 'info', 3000);
-      } else {
-        humanPlayer.loseTile(targetTile);
-        this.board.neutralizeTile(targetTile);
-        this.audio.playBomb();
-        this.hud.showCombatBanner(
-          `⚠️ 轟！對手發動【💣 轟炸】，你失去了【#${targetTile.tileNumber}】號地盤！`,
-          'bomb',
-          4000
-        );
-      }
+    for (let i = 0; i < 8; i++) {
+      if (this.isGameOver) break;
+      const randFace = faces[Math.floor(Math.random() * 6)];
+      if (this.diceFaceEl) this.diceFaceEl.textContent = randFace;
+      await this.sleep(75);
     }
 
-    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
-    this.renderBoard();
+    if (this.diceCubeEl) this.diceCubeEl.classList.remove('rolling');
+    if (this.diceFaceEl) this.diceFaceEl.textContent = faces[finalValue - 1] || '🎲';
+    await this.sleep(220);
   }
 
   /**
-   * 電腦 AI 行動決策回呼
+   * 棋子逐格前進跳躍動畫
    */
-  handleAIMove(targetTile, isCorrect) {
-    if (this.isGameOver) return;
-
-    const aiPlayer = this.opponentPlayer;
-    const humanPlayer = this.myPlayer;
-    const isGolden = targetTile.isGoldenFlash;
-
-    if (isCorrect) {
-      if (targetTile.owner === humanPlayer.factionId) {
-        humanPlayer.loseTile(targetTile);
-      }
-
-      aiPlayer.claimTile(targetTile);
-      targetTile.owner = aiPlayer.factionId;
-
-      if (isGolden) {
-        targetTile.clearGoldenFlash();
-        aiPlayer.addItem('bomb');
-        this.hud.showCombatBanner(`⚠️ 對手搶下了【🌟 限時黃金地盤】，獲得強力道具！`, 'golden', 3000);
-      }
-
-      if (targetTile.difficulty < 5) {
-        targetTile.difficulty += 1;
-      }
-    } else {
-      targetTile.setCooldown(aiPlayer.factionId, GAME_CONFIG.TILE_COOLDOWN_SECONDS);
+  async animateHop(player, fromPos, toPos) {
+    for (let step = fromPos + 1; step <= toPos; step++) {
+      if (this.isGameOver) return;
+      player.position = step;
+      this.highlightedTileNum = step;
+      this.audio.playHop();
+      this.hud.updateStats(this.myPlayer, this.opponentPlayer);
+      this.renderBoard();
+      await this.sleep(170);
     }
-
-    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
-    this.renderBoard();
+    await this.sleep(200);
   }
 
   /**
-   * 5 分鐘計時結束結算
+   * 答錯退回原本格子動畫
    */
-  handleTimeUp() {
+  async animateRetreat(player, fromPos, targetPos) {
+    player.position = targetPos;
+    this.highlightedTileNum = targetPos;
+    this.hud.updateStats(this.myPlayer, this.opponentPlayer);
+    this.renderBoard();
+    await this.sleep(350);
+  }
+
+  sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * 有人率先抵達第 100 格 -> 遊戲結束與結算
+   */
+  handleVictory(winner) {
     this.isGameOver = true;
+    this.isTurnBusy = false;
+    if (this.aiPendingTimer) {
+      clearTimeout(this.aiPendingTimer);
+      this.aiPendingTimer = null;
+    }
     if (this.aiSystem) this.aiSystem.stop();
     this.gameLoop.stop();
     this.audio.stopBGM();
 
-    if (this.gameMode === 'online' && this.isHost) {
-      this.roomManager.send({ type: 'REMOTE_TIME_UP' });
-    }
-
-    // 結算勝負：純依地盤數量判定
+    const loser = winner === this.myPlayer ? this.opponentPlayer : this.myPlayer;
     this.menu.showGameOver({
+      winner,
+      loser,
       p1: this.myPlayer,
       p2: this.opponentPlayer,
-      p1IsCat: this.myPlayer.factionId === 'cat',
     });
   }
 }

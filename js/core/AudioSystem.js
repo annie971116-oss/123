@@ -350,6 +350,88 @@ export class AudioSystem {
     });
   }
 
+  /** 🎲 擲骰子喀喀音效 */
+  playDice() {
+    this.init();
+    this.resume();
+    if (!this.ctx) return;
+
+    const clicks = [0, 0.07, 0.14, 0.22, 0.31];
+    clicks.forEach((delay, idx) => {
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320 + idx * 65, t);
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.055);
+    });
+  }
+
+  /** 🐾 棋子跳步音效 */
+  playHop() {
+    this.init();
+    this.resume();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(680, this.ctx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.26, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.11);
+  }
+
+  /** 🪜 爬梯子上升歡呼音 */
+  playLadder() {
+    this.init();
+    this.resume();
+    if (!this.ctx) return;
+
+    const freqs = [392, 493.88, 587.33, 783.99, 987.77, 1174.66];
+    freqs.forEach((freq, idx) => {
+      const t = this.ctx.currentTime + idx * 0.065;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.32, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    });
+  }
+
+  /** 🐍 踩中蛇頭滑落滑稽音 */
+  playSnake() {
+    this.init();
+    this.resume();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(720, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(190, this.ctx.currentTime + 0.48);
+    gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.5);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.52);
+  }
+
   /** 倒數 3-2-1 逼逼提示音 */
   playCountdown() {
     this.init();

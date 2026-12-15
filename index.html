@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <title>🐱 貓狗大戰：常識地盤爭奪戰 🐶</title>
+  <title>🐱 貓狗大戰：知識王蛇梯棋 🐶</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- P2P WebRTC 跨裝置即時連線函式庫 (PeerJS) -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=4.0">
+  <link rel="stylesheet" href="css/style.css?v=5.0">
 </head>
 <body>
 
@@ -29,8 +29,8 @@
           <span class="logo-vs">VS</span>
           <span class="logo-pet bounce-slow-rev">🐶</span>
         </div>
-        <h1 class="game-title">貓狗大戰</h1>
-        <p class="game-subtitle">🐾 50格地盤爭奪戰・六大主題關卡・5分鐘限時對決 🐾</p>
+        <h1 class="game-title">貓狗大戰：蛇梯棋</h1>
+        <p class="game-subtitle">🎲 100格知識王蛇梯棋・擲骰答題闖關・最先到達第100格獲勝 🪜</p>
       </div>
 
       <!-- 步驟 1: 模式選擇 -->
@@ -41,7 +41,7 @@
             <div class="mode-icon">🤖</div>
             <div class="mode-info">
               <h3>電腦對抗模式</h3>
-              <p>單人挑戰可愛電腦，自由切換強度！</p>
+              <p>單人挑戰可愛電腦，輪流擲骰答題競速衝刺！</p>
             </div>
             <span class="mode-badge">人氣首選</span>
           </button>
@@ -50,16 +50,16 @@
             <div class="mode-icon">🌐</div>
             <div class="mode-info">
               <h3>雙人線上即時對戰</h3>
-              <p>跨裝置連線同時搶地！不需輪流等待，全速擴張爭奪！</p>
+              <p>跨裝置連線對戰！即時觀看對方擲骰、爬梯與滑蛇！</p>
             </div>
-            <span class="mode-badge">即時搶地</span>
+            <span class="mode-badge">跨網對戰</span>
           </button>
 
           <button id="btn-mode-hotseat" class="mode-card card-hotseat">
             <div class="mode-icon">👥</div>
             <div class="mode-info">
               <h3>雙人同機輪流對戰</h3>
-              <p>同一台電腦或平板輪流作答，免網路直接玩！</p>
+              <p>同一台電腦或平板輪流擲骰作答，免網路直接玩！</p>
             </div>
             <span class="mode-badge">同機同樂</span>
           </button>
@@ -172,21 +172,21 @@
           <div id="btn-ai-easy" class="ai-diff-card card-diff-easy" data-diff="easy">
             <div class="diff-icon">🌱</div>
             <div class="diff-title">🟢 呆萌幼幼 (簡單)</div>
-            <div class="diff-desc">思考悠閒 (7~11秒)，常有小失誤，適合新手或休閒放鬆遊玩</div>
+            <div class="diff-desc">答題輕鬆，偶爾答錯退回原格，適合新手或休閒同樂</div>
             <div class="diff-check">✔ 已選取</div>
           </div>
 
           <div id="btn-ai-normal" class="ai-diff-card card-diff-normal selected" data-diff="normal">
             <div class="diff-icon">🐾</div>
             <div class="diff-title">🟡 活潑寵物 (普通)</div>
-            <div class="diff-desc">攻防節奏適中 (4.5~7.5秒)，標準智慧對抗，推薦一般挑戰</div>
+            <div class="diff-desc">具備標準知識王水準，與玩家你來我往公平競速</div>
             <div class="diff-check">✔ 已選取</div>
           </div>
 
           <div id="btn-ai-hard" class="ai-diff-card card-diff-hard" data-diff="hard">
             <div class="diff-icon">🔥</div>
             <div class="diff-title">🔴 戰神霸王 (困難)</div>
-            <div class="diff-desc">極速出招 (2~4秒)，答題神準！主動搶奪並封鎖前進路線！</div>
+            <div class="diff-desc">學霸等級高答對率！一步一腳印穩健直衝第 100 格！</div>
             <div class="diff-check">✔ 已選取</div>
           </div>
         </div>
@@ -277,7 +277,7 @@
 
           <div class="lobby-vs-badge">
             <span class="vs-text">VS</span>
-            <span class="vs-sub">同時搶地</span>
+            <span class="vs-sub">蛇梯競速</span>
           </div>
 
           <!-- 對手玩家卡片 -->
@@ -332,17 +332,17 @@
 
         <div class="step-actions" style="margin-top: 24px; display: flex; justify-content: center; gap: 14px;">
           <button id="btn-avatar-back" class="btn-action btn-copy">⬅ 上一步</button>
-          <button id="btn-start-game" class="btn-action btn-start pulse">🚀 正式進入戰局（開始5分鐘對決）</button>
+          <button id="btn-start-game" class="btn-action btn-start pulse">🎲 正式進入蛇梯棋對決！</button>
         </div>
       </div>
 
       <div class="menu-rules-summary">
-        <strong>📖 遊戲核心玩法：</strong>
-        <span>1. 雙方自兩端基地向四方擴張</span>・
-        <span>2. 點擊相鄰方格回答趣味常識題 (四選一)</span>・
-        <span>3. 答對佔領地盤，答錯該格進入15秒冷卻</span>・
-        <span>4. 全場共有 50 塊均勻尺寸地盤</span>・
-        <span>5. 5 分鐘倒數結束，佔領地盤最多者獲勝！</span>
+        <strong>📖 蛇梯棋核心玩法：</strong>
+        <span>1. 全場共 100 格，雙方自第 1 格出發</span>・
+        <span>2. 輪流擲骰子決定前進步數</span>・
+        <span>3. 抵達格子後回答知識王題目</span>・
+        <span>4. 答對停留在格子上（觸發梯子🪜上升 / 小蛇🐍滑落），答錯則退回原本的格子</span>・
+        <span>5. 最先到達第 100 格者獲勝！</span>
       </div>
     </div>
   </div>
@@ -352,30 +352,32 @@
     <!-- 頂部 HUD 資訊列 -->
     <header class="game-hud">
       <!-- 左上角：玩家 1 -->
-      <div class="player-hud-card p1-card">
+      <div class="player-hud-card p1-card active-turn">
         <div class="hud-avatar" id="p1-avatar">🐱</div>
         <div class="hud-details">
           <div class="hud-name-row">
             <span class="hud-name" id="p1-name">貓咪軍團</span>
-            <span id="p1-status" class="player-status-tag hidden">🧊 冰凍中 10s</span>
           </div>
           <div class="hud-stats">
-            <span class="hud-pill pill-territory">🚩 佔領地盤：<span id="p1-territory">0 / 48 塊 (0%)</span></span>
+            <span class="hud-pill pill-territory">📍 <span id="p1-position">第 1 / 100 格</span></span>
+          </div>
+          <div class="hud-progress-track">
+            <div class="hud-progress-fill p1-fill" id="p1-progress-bar" style="width: 1%;"></div>
           </div>
         </div>
       </div>
 
-      <!-- 中間上方：關卡標籤、5 分鐘計時器與行動引導 -->
+      <!-- 中間上方：關卡標籤、對戰時間與行動引導 -->
       <div class="center-hud">
         <div id="hud-stage-badge" class="hud-stage-badge">
-          👑 關卡：全能知識王擂台
+          👑 主題：全能知識王擂台
         </div>
         <div class="timer-box">
           <span class="timer-icon">⏱</span>
-          <span id="hud-timer" class="timer-value">05:00</span>
+          <span id="hud-timer" class="timer-value">00:00</span>
         </div>
-        <div id="hud-turn-badge" class="turn-pill pill-active">
-          🎯 點擊相鄰方格搶攻地盤！
+        <div id="hud-turn-badge" class="turn-pill pill-cat">
+          🐱 現在輪到【貓咪軍團】擲骰前進！
         </div>
         <button id="btn-return-menu" class="btn-return-menu" title="結束本局並返回主畫面">
           🏠 回到主畫面
@@ -386,11 +388,13 @@
       <div class="player-hud-card p2-card">
         <div class="hud-details text-right">
           <div class="hud-name-row justify-end">
-            <span id="p2-status" class="player-status-tag hidden">🧊 冰凍中 10s</span>
             <span class="hud-name" id="p2-name">狗狗軍團</span>
           </div>
           <div class="hud-stats justify-end">
-            <span class="hud-pill pill-territory">🚩 佔領地盤：<span id="p2-territory">0 / 48 塊 (0%)</span></span>
+            <span class="hud-pill pill-territory">📍 <span id="p2-position">第 1 / 100 格</span></span>
+          </div>
+          <div class="hud-progress-track">
+            <div class="hud-progress-fill p2-fill" id="p2-progress-bar" style="width: 1%;"></div>
           </div>
         </div>
         <div class="hud-avatar" id="p2-avatar">🐶</div>
@@ -400,43 +404,36 @@
     <!-- 戰況即時快訊橫幅 -->
     <div id="combat-banner" class="combat-banner hidden"></div>
 
-    <!-- 玩家互動戰術道具列 -->
-    <section class="tactical-item-dock" id="tactical-item-dock">
-      <div class="dock-header">
-        <span class="dock-title">🎒 戰術攻擊道具：</span>
-        <span class="dock-hint">（搶答黃金地盤或連勝答對可掉落道具！）</span>
+    <!-- 擲骰控制列 (無技能純益智擲骰) -->
+    <section class="dice-control-panel" id="dice-control-panel">
+      <div class="dice-stage-info">
+        <div id="dice-cube" class="dice-cube" aria-label="骰子">
+          <span id="dice-face" class="dice-face">🎲</span>
+        </div>
+        <div class="dice-text-wrap">
+          <div id="dice-status-title" class="dice-status-title">輪到你的回合！</div>
+          <div id="dice-status-desc" class="dice-status-desc">點擊右側按鈕擲出骰子，答對問題即可站穩前進！</div>
+        </div>
       </div>
-      <div class="dock-buttons">
-        <button id="btn-item-freeze" class="btn-tactical item-freeze" title="點擊發動：冰凍對手 10 秒無法行動">
-          <span class="item-icon">❄️</span>
-          <span class="item-name">定身術</span>
-          <span class="item-count" id="count-freeze">x1</span>
+
+      <div class="dice-actions">
+        <button id="btn-roll-dice" class="btn-roll-dice pulse">
+          🎲 擲骰子前進！
         </button>
-        <button id="btn-item-bomb" class="btn-tactical item-bomb" title="點擊發動：轟炸對手地盤重置為中立">
-          <span class="item-icon">💣</span>
-          <span class="item-name">肉球轟炸</span>
-          <span class="item-count" id="count-bomb">x1</span>
-        </button>
-        <button id="btn-item-shield" class="btn-tactical item-shield" title="點擊發動：金鐘護盾 25 秒抵擋轟炸並免除答錯冷卻">
-          <span class="item-icon">🛡️</span>
-          <span class="item-name">守護金盾</span>
-          <span class="item-count" id="count-shield">x1</span>
-        </button>
-      </div>
-      <div class="dock-extra">
-        <div id="hud-combo-badge" class="combo-pill hidden">🔥 2 連勝！</div>
-        <div id="hud-fever-badge" class="fever-pill hidden">⚡ 狂熱衝刺中！</div>
       </div>
     </section>
 
-    <!-- 50 塊均勻尺寸地盤棋盤 (10 欄 x 5 列) -->
+    <!-- 100 格蛇梯棋盤 (10 欄 x 10 列蛇形排列 + SVG 蛇梯疊層) -->
     <main class="board-container">
-      <div id="game-board" class="board-grid"></div>
+      <div class="board-scroll-inner">
+        <div id="game-board" class="snl-board-grid"></div>
+        <svg id="board-svg-overlay" class="board-svg-overlay"></svg>
+      </div>
     </main>
 
     <!-- 底部操作提示 -->
     <footer class="game-footer">
-      <p class="footer-tip">🐾 <strong>玩法指引：</strong>綠色微光外框代表當前可進攻的相鄰地盤。答對佔地，答錯該格冷卻。全場共 50 塊均勻地盤，5 分鐘倒數結束佔領最多者勝出！</p>
+      <p class="footer-tip">🎲 <strong>蛇梯棋規則：</strong>擲骰前進後需回答知識王題目；<strong>答對</strong>待在格子上（🪜梯子上升 / 🐍小蛇滑落），<strong>答錯</strong>退回原本的格子！最先抵達 <strong>第 100 格</strong> 者獲勝！</p>
     </footer>
   </div>
 
@@ -444,13 +441,16 @@
   <div id="quiz-modal" class="modal-overlay hidden">
     <div class="quiz-card pop-in">
       <div class="quiz-header">
-        <div id="quiz-title" class="quiz-title">🐾 爭奪地盤中...</div>
+        <div id="quiz-title" class="quiz-title">🐾 到達格子挑戰中...</div>
         <div class="quiz-timer-wrap">
           <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
         </div>
       </div>
 
       <div class="quiz-body">
+        <div id="quiz-category-badge" class="quiz-category-badge">
+          🌿 題目類型：生活常識・⭐
+        </div>
         <h2 id="quiz-question" class="quiz-question-text">載入常識題目中...</h2>
         <div id="quiz-options" class="quiz-options-list"></div>
       </div>
@@ -463,8 +463,8 @@
   <div id="gameover-modal" class="modal-overlay hidden">
     <div class="gameover-card pop-in">
       <div id="result-winner-icon" class="winner-trophy">👑</div>
-      <h1 id="result-winner-title" class="winner-title">大獲全勝！</h1>
-      <p id="result-reason" class="winner-reason">5 分鐘對決結束結算中...</p>
+      <h1 id="result-winner-title" class="winner-title">率先到達終點！</h1>
+      <p id="result-reason" class="winner-reason">蛇梯棋知識王對決結算...</p>
 
       <div id="result-stats-detail" class="result-stats-row"></div>
 
@@ -478,7 +478,7 @@
       <div class="winner-trophy" style="font-size: 46px;">🚪</div>
       <h2 class="winner-title" style="font-size: 24px; margin-bottom: 8px;">確定要回到主畫面嗎？</h2>
       <p class="winner-reason" style="margin-bottom: 24px; color: var(--text-muted);">
-        結束當前對戰後，本局搶地盤進度將直接中止並返回模式選擇選單。
+        結束當前對戰後，本局蛇梯棋進度將直接中止並返回模式選擇選單。
       </p>
 
       <div style="display: flex; gap: 12px; justify-content: center;">
@@ -492,7 +492,7 @@
     </div>
   </div>
 
-  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=4.0) -->
-  <script type="module" src="js/main.js?v=4.0"></script>
+  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=5.0) -->
+  <script type="module" src="js/main.js?v=5.0"></script>
 </body>
 </html>

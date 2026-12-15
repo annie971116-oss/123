@@ -1,259 +1,196 @@
 import { GAME_CONFIG } from '../config.js';
-import { CATEGORIES } from '../data/questions.js';
 import { Tile } from './Tile.js';
 
 /**
- * 棋盤管理器 (Board Entity)
- * 負責生成 50 塊均勻尺寸地盤 (10 欄 x 5 列)
- * 支援主題關卡題庫對應、四向拓撲相鄰演算法、黃金地盤與兩端基地配置
+ * 蛇梯棋棋盤管理器 (100 格 10x10 蛇形排列 + SVG 蛇梯繪製引擎)
  */
 export class Board {
-  constructor(containerElement) {
+  constructor(containerElement, svgOverlayElement = null) {
     this.container = containerElement;
+    this.svgOverlay = svgOverlayElement;
     this.cols = GAME_CONFIG.GRID_COLUMNS; // 10
-    this.rows = GAME_CONFIG.GRID_ROWS;    // 5
-    this.totalTiles = GAME_CONFIG.TOTAL_TILES; // 50
-    this.tiles = [];                      // Tile[]
-    this.catBaseTile = null;
-    this.dogBaseTile = null;
+    this.rows = GAME_CONFIG.GRID_ROWS;    // 10
+    this.totalTiles = GAME_CONFIG.TOTAL_TILES; // 100
+    this.tiles = []; // Tile[] indexed 0..99 (tileNumber 1..100)
+    this.tileMap = new Map(); // tileNumber -> Tile
     this.currentTheme = 'all';
   }
 
-  /**
-   * 設定當前關卡主題
-   */
   setTheme(themeId) {
     this.currentTheme = themeId || 'all';
   }
 
   /**
-   * 生成 50 格均勻尺寸全新棋盤
+   * 根據格號 (1~100) 計算 10x10 蛇形網格座標 (row: 0..9, col: 0..9)
+   * 第 1 格在左下角 (row 9, col 0)，往右至第 10 格，往上左折 11..20，依此類推至第 100 格在左上角 (row 0, col 0)
+   */
+  getCoordsForNumber(tileNumber) {
+    const idx = tileNumber - 1;
+    const rowFromBottom = Math.floor(idx / this.cols); // 0..9
+    const row = this.rows - 1 - rowFromBottom;         // 9..0
+    const posInRow = idx % this.cols;                  // 0..9
+    const col = rowFromBottom % 2 === 0 ? posInRow : this.cols - 1 - posInRow;
+    return { row, col };
+  }
+
+  /**
+   * 依格號計算對應知識王題目難度 (1~5 循序漸進)
+   */
+  getDifficultyForTile(tileNumber) {
+    if (tileNumber <= 20) return 1;
+    if (tileNumber <= 40) return 2;
+    if (tileNumber <= 60) return 3;
+    if (tileNumber <= 80) return 4;
+    return 5;
+  }
+
+  /**
+   * 生成 100 格蛇梯棋盤
    */
   generate(themeId = null) {
     if (themeId) this.setTheme(themeId);
     this.tiles = [];
+    this.tileMap.clear();
 
-    // 兩端角落基地配置方案
-    const baseCorners = [
-      { cat: { r: 0, c: 0 }, dog: { r: this.rows - 1, c: this.cols - 1 } },
-      { cat: { r: 0, c: this.cols - 1 }, dog: { r: this.rows - 1, c: 0 } },
-      { cat: { r: this.rows - 1, c: 0 }, dog: { r: 0, c: this.cols - 1 } },
-      { cat: { r: this.rows - 1, c: this.cols - 1 }, dog: { r: 0, c: 0 } },
-    ];
-    const chosenCorner = baseCorners[Math.floor(Math.random() * baseCorners.length)];
+    const ladderEnds = new Set(Object.values(GAME_CONFIG.LADDERS));
+    const snakeTails = new Set(Object.values(GAME_CONFIG.SNAKES));
 
-    const allCatKeys = ['life', 'nature', 'world', 'anime', 'food'];
-    let tileIndexCounter = 1;
-
-    for (let r = 0; r < this.rows; r++) {
-      for (let c = 0; c < this.cols; c++) {
-        const isCatBase = (r === chosenCorner.cat.r && c === chosenCorner.cat.c);
-        const isDogBase = (r === chosenCorner.dog.r && c === chosenCorner.dog.c);
-
-        if (isCatBase) {
-          this.catBaseTile = new Tile({
-            id: 'base_cat',
-            tileNumber: 1,
-            col: c,
-            row: r,
-            isBase: true,
-            baseFaction: 'cat',
-          });
-          this.tiles.push(this.catBaseTile);
-        } else if (isDogBase) {
-          this.dogBaseTile = new Tile({
-            id: 'base_dog',
-            tileNumber: 50,
-            col: c,
-            row: r,
-            isBase: true,
-            baseFaction: 'dog',
-          });
-          this.tiles.push(this.dogBaseTile);
-        } else {
-          // 普通地盤格子：決定所屬主題分類與難度
-          let assignedCat = this.currentTheme;
-          if (assignedCat === 'all' || !CATEGORIES[assignedCat]) {
-            // 綜合關卡：平均分佈五大領域
-            assignedCat = allCatKeys[(r * this.cols + c) % allCatKeys.length];
-          }
-
-          const catMeta = CATEGORIES[assignedCat] || CATEGORIES.life;
-          // 難度星級 1~5 均勻漸進配置
-          const diff = ((r + c) % 5) + 1;
-
-          const tile = new Tile({
-            id: `tile_${r}_${c}`,
-            tileNumber: ++tileIndexCounter,
-            col: c,
-            row: r,
-            difficulty: diff,
-            category: assignedCat,
-            categoryIcon: catMeta.icon,
-            categoryName: catMeta.name,
-            isBase: false,
-          });
-
-          this.tiles.push(tile);
-        }
-      }
-    }
-  }
-
-  /**
-   * 取得指定地盤的上下左右四向相鄰地盤
-   */
-  getAdjacentTiles(tile) {
-    const adjacent = [];
-    const deltas = [
-      { dr: -1, dc: 0 },
-      { dr: 1, dc: 0 },
-      { dr: 0, dc: -1 },
-      { dr: 0, dc: 1 },
-    ];
-
-    for (const d of deltas) {
-      const nr = tile.row + d.dr;
-      const nc = tile.col + d.dc;
-      if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
-        const found = this.tiles.find((t) => t.row === nr && t.col === nc);
-        if (found) adjacent.push(found);
-      }
-    }
-
-    return adjacent;
-  }
-
-  /**
-   * 取得指定陣營當前可點擊進攻的所有相鄰合法地盤
-   * 條件：
-   * 1. 非基地 (isBase !== true)
-   * 2. 非己方已佔領之格子 (owner !== factionId)
-   * 3. 該陣營當前不在答錯冷卻中 (!isCoolingDown)
-   * 4. 拓撲相鄰於任一己方已佔地盤或基地
-   */
-  getSelectableTiles(factionId) {
-    // 找出己方控制的所有單元格
-    const myOwnedTiles = this.tiles.filter(
-      (t) => t.owner === factionId || t.owner === `base_${factionId}`
-    );
-
-    const myOccupiedCells = [];
-    for (const mot of myOwnedTiles) {
-      myOccupiedCells.push(...mot.getOccupiedCells());
-    }
-
-    const selectable = [];
-
-    for (const tile of this.tiles) {
-      // 基地不能被佔領
-      if (tile.isBase) continue;
-
-      // 已經是自己佔領的地盤不可重複點擊進攻
-      if (tile.owner === factionId) continue;
-
-      // 當前陣營若處於答錯冷卻中不可點擊
-      if (tile.isCoolingDown(factionId)) continue;
-
-      // 檢查是否與己方勢力範圍相鄰
-      if (tile.isAdjacentToCells(myOccupiedCells)) {
-        selectable.push(tile);
-      }
-    }
-
-    return selectable;
-  }
-
-  /**
-   * 取得限時黃金地盤 (相容舊函式名)
-   */
-  getGoldenTile() {
-    return this.tiles.find((t) => t.isGoldenFlash) || null;
-  }
-
-  getGoldenFlashTile() {
-    return this.getGoldenTile();
-  }
-
-  /**
-   * 隨機激活用戶未佔領的中立或對手地盤為黃金急迫挑戰地盤
-   */
-  spawnGoldenFlash(seconds = 20) {
-    const candidates = this.tiles.filter((t) => !t.isBase && !t.isGoldenFlash);
-    if (candidates.length === 0) return null;
-
-    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    chosen.setGoldenFlash(seconds);
-    return chosen;
-  }
-
-  /**
-   * 將地盤重置為無人佔領之中立狀態 (例如被轟炸)
-   */
-  neutralizeTile(tile) {
-    if (!tile || tile.isBase) return;
-    tile.owner = null;
-    tile.clearGoldenFlash();
-    tile.triggerBombExplosion();
-  }
-
-  /**
-   * 匯出整張棋盤狀態資料 (供 P2P 線上連線同步)
-   */
-  exportTiles() {
-    return this.tiles.map((t) => ({
-      id: t.id,
-      tileNumber: t.tileNumber,
-      col: t.col,
-      row: t.row,
-      colSpan: t.colSpan,
-      rowSpan: t.rowSpan,
-      difficulty: t.difficulty,
-      category: t.category,
-      categoryIcon: t.categoryIcon,
-      categoryName: t.categoryName,
-      isBase: t.isBase,
-      owner: t.owner,
-      baseFaction: t.isBase ? (t.owner === 'base_cat' ? 'cat' : 'dog') : null,
-      isGoldenFlash: t.isGoldenFlash,
-      goldenTimeLeft: t.goldenTimeLeft,
-    }));
-  }
-
-  /**
-   * 匯入線上遠端棋盤結構 (訪客端接收房主資料同步)
-   */
-  importTiles(exportedTiles) {
-    this.tiles = [];
-    this.catBaseTile = null;
-    this.dogBaseTile = null;
-
-    for (const data of exportedTiles) {
+    for (let num = 1; num <= this.totalTiles; num++) {
+      const { row, col } = this.getCoordsForNumber(num);
       const tile = new Tile({
-        id: data.id,
-        tileNumber: data.tileNumber,
-        col: data.col,
-        row: data.row,
-        colSpan: data.colSpan,
-        rowSpan: data.rowSpan,
-        difficulty: data.difficulty,
-        category: data.category,
-        categoryIcon: data.categoryIcon,
-        categoryName: data.categoryName,
-        isBase: data.isBase,
-        baseFaction: data.baseFaction,
+        tileNumber: num,
+        row,
+        col,
+        difficulty: this.getDifficultyForTile(num),
+        ladderTo: GAME_CONFIG.LADDERS[num] || null,
+        snakeTo: GAME_CONFIG.SNAKES[num] || null,
+        isLadderEnd: ladderEnds.has(num),
+        isSnakeTail: snakeTails.has(num),
       });
+      this.tiles.push(tile);
+      this.tileMap.set(num, tile);
+    }
+  }
 
-      tile.owner = data.owner;
-      tile.isGoldenFlash = data.isGoldenFlash;
-      tile.goldenTimeLeft = data.goldenTimeLeft;
+  getTileByNumber(tileNumber) {
+    return this.tileMap.get(tileNumber) || null;
+  }
 
-      if (tile.isBase) {
-        if (tile.owner === 'base_cat') this.catBaseTile = tile;
-        if (tile.owner === 'base_dog') this.dogBaseTile = tile;
+  /**
+   * 在棋盤上方 SVG 圖層繪製生動立體的梯子與彎曲小蛇
+   */
+  drawSnakesAndLaddersSVG() {
+    if (!this.svgOverlay || !this.container) return;
+
+    const width = this.container.offsetWidth;
+    const height = this.container.offsetHeight;
+    if (width === 0 || height === 0) return;
+
+    this.svgOverlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    this.svgOverlay.setAttribute('width', width);
+    this.svgOverlay.setAttribute('height', height);
+
+    const getCenter = (tileNum) => {
+      const tile = this.getTileByNumber(tileNum);
+      if (!tile || !tile.element) return null;
+      return {
+        x: tile.element.offsetLeft + tile.element.offsetWidth / 2,
+        y: tile.element.offsetTop + tile.element.offsetHeight / 2,
+      };
+    };
+
+    let svgContent = `
+      <defs>
+        <filter id="snl-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,0.22)" />
+        </filter>
+      </defs>
+    `;
+
+    // 1. 繪製所有梯子 (木質暖色雙軌 + 橫階)
+    for (const [startStr, endNum] of Object.entries(GAME_CONFIG.LADDERS)) {
+      const startNum = Number(startStr);
+      const p1 = getCenter(startNum);
+      const p2 = getCenter(endNum);
+      if (!p1 || !p2) continue;
+
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+
+      // 垂直於梯子方向的單位法向量
+      const nx = (-dy / len) * 9;
+      const ny = (dx / len) * 9;
+
+      // 兩側梯柱
+      const rail1 = `<line x1="${p1.x + nx}" y1="${p1.y + ny}" x2="${p2.x + nx}" y2="${p2.y + ny}" stroke="#C87A28" stroke-width="4.5" stroke-linecap="round" />`;
+      const rail2 = `<line x1="${p1.x - nx}" y1="${p1.y - ny}" x2="${p2.x - nx}" y2="${p2.y - ny}" stroke="#C87A28" stroke-width="4.5" stroke-linecap="round" />`;
+      const rail1Hi = `<line x1="${p1.x + nx}" y1="${p1.y + ny}" x2="${p2.x + nx}" y2="${p2.y + ny}" stroke="#F7B750" stroke-width="1.8" stroke-linecap="round" />`;
+      const rail2Hi = `<line x1="${p1.x - nx}" y1="${p1.y - ny}" x2="${p2.x - nx}" y2="${p2.y - ny}" stroke="#F7B750" stroke-width="1.8" stroke-linecap="round" />`;
+
+      // 中間橫踏階 (每 ~20px 一階)
+      const steps = Math.max(3, Math.floor(len / 20));
+      let rungs = '';
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const cx = p1.x + dx * t;
+        const cy = p1.y + dy * t;
+        rungs += `<line x1="${cx + nx}" y1="${cy + ny}" x2="${cx - nx}" y2="${cy - ny}" stroke="#A65E18" stroke-width="3.5" stroke-linecap="round" />`;
       }
 
-      this.tiles.push(tile);
+      svgContent += `<g filter="url(#snl-shadow)" opacity="0.88">${rungs}${rail1}${rail2}${rail1Hi}${rail2Hi}</g>`;
     }
+
+    // 2. 繪製所有蛇 (S 型波浪蛇身 + 可愛蛇頭與眼睛)
+    const snakePalette = [
+      { body: '#FF6B8B', stripe: '#FFC2D1' },
+      { body: '#9B59B6', stripe: '#E8DAEF' },
+      { body: '#2ECC71', stripe: '#D5F5E3' },
+      { body: '#FF8C42', stripe: '#FFE0B5' },
+      { body: '#E74C3C', stripe: '#FADBD8' },
+      { body: '#1ABC9C', stripe: '#D1F2EB' },
+      { body: '#F39C12', stripe: '#FCF3CF' },
+    ];
+
+    let sIdx = 0;
+    for (const [headStr, tailNum] of Object.entries(GAME_CONFIG.SNAKES)) {
+      const headNum = Number(headStr);
+      const pHead = getCenter(headNum);
+      const pTail = getCenter(tailNum);
+      if (!pHead || !pTail) continue;
+
+      const palette = snakePalette[sIdx % snakePalette.length];
+      sIdx++;
+
+      const dx = pTail.x - pHead.x;
+      const dy = pTail.y - pHead.y;
+      const len = Math.hypot(dx, dy);
+      const nx = -dy / (len || 1);
+      const ny = dx / (len || 1);
+      const waveAmp = Math.min(34, Math.max(18, len * 0.18));
+
+      const c1x = pHead.x + dx * 0.33 + nx * waveAmp;
+      const c1y = pHead.y + dy * 0.33 + ny * waveAmp;
+      const c2x = pHead.x + dx * 0.66 - nx * waveAmp;
+      const c2y = pHead.y + dy * 0.66 - ny * waveAmp;
+
+      const pathD = `M ${pHead.x} ${pHead.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${pTail.x} ${pTail.y}`;
+
+      svgContent += `
+        <g filter="url(#snl-shadow)" opacity="0.88">
+          <path d="${pathD}" fill="none" stroke="${palette.body}" stroke-width="10" stroke-linecap="round" />
+          <path d="${pathD}" fill="none" stroke="${palette.stripe}" stroke-width="4" stroke-dasharray="6 9" stroke-linecap="round" />
+          <!-- 可愛蛇頭 -->
+          <circle cx="${pHead.x}" cy="${pHead.y}" r="9" fill="${palette.body}" stroke="#FFFFFF" stroke-width="1.5" />
+          <circle cx="${pHead.x - 3}" cy="${pHead.y - 2}" r="2.2" fill="#FFFFFF" />
+          <circle cx="${pHead.x + 3}" cy="${pHead.y - 2}" r="2.2" fill="#FFFFFF" />
+          <circle cx="${pHead.x - 3}" cy="${pHead.y - 2}" r="1" fill="#2C3E50" />
+          <circle cx="${pHead.x + 3}" cy="${pHead.y - 2}" r="1" fill="#2C3E50" />
+        </g>
+      `;
+    }
+
+    this.svgOverlay.innerHTML = svgContent;
   }
 }

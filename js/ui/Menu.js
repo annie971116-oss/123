@@ -836,10 +836,10 @@ export class Menu {
   }
 
   /**
-   * 顯示五分鐘計時結束結算畫面
-   * 純以 50 格地盤佔領總數判定勝負：地盤多者勝 ➔ 平手
+   * 顯示到達第 100 格結算畫面
+   * 最先抵達第 100 格者獲勝！
    */
-  showGameOver({ p1, p2, p1IsCat }) {
+  showGameOver({ winner, loser, p1, p2 }) {
     if (!this.gameOverModal) return;
 
     this.audio.playVictory();
@@ -849,51 +849,26 @@ export class Menu {
     const winnerReasonEl = document.getElementById('result-reason');
     const statsDetailEl = document.getElementById('result-stats-detail');
 
-    const p1Count = p1.getTerritoryCount();
-    const p2Count = p2.getTerritoryCount();
-    const totalContestable = 48; // 總可佔領地盤數
-
-    let winner = null;
-    let reasonText = '';
-
-    if (p1Count > p2Count) {
-      winner = p1;
-      reasonText = `領地稱霸！${p1.faction.name} 奪得 ${p1Count} 塊地盤，贏得最終勝利！`;
-    } else if (p2Count > p1Count) {
-      winner = p2;
-      reasonText = `領地稱霸！${p2.faction.name} 奪得 ${p2Count} 塊地盤，贏得最終勝利！`;
-    } else {
-      winner = null;
-      reasonText = `雙方各佔領 ${p1Count} 塊地盤，勢均力敵，世紀平手！`;
+    if (winnerIconEl) winnerIconEl.textContent = '👑';
+    if (winnerTitleEl) winnerTitleEl.textContent = `🎉 恭喜【${winner.faction.name}】率先抵達第 100 格！`;
+    if (winnerReasonEl) {
+      winnerReasonEl.textContent = `${winner.faction.avatar} ${winner.faction.name} 成功克服蛇梯考驗，榮登蛇梯棋知識王寶座！`;
     }
-
-    if (winner) {
-      if (winnerIconEl) winnerIconEl.textContent = '👑';
-      if (winnerTitleEl) winnerTitleEl.textContent = `🎉 恭喜【${winner.faction.name}】稱霸地盤！`;
-    } else {
-      if (winnerIconEl) winnerIconEl.textContent = '🤝';
-      if (winnerTitleEl) winnerTitleEl.textContent = '🐾 勢均力敵！握手言和！';
-    }
-
-    if (winnerReasonEl) winnerReasonEl.textContent = reasonText;
-
-    const p1Percent = Math.round((p1Count / totalContestable) * 100);
-    const p2Percent = Math.round((p2Count / totalContestable) * 100);
 
     if (statsDetailEl) {
       statsDetailEl.innerHTML = `
         <div class="result-player-card">
           <div class="rp-avatar">${p1.faction.avatar}</div>
           <div class="rp-name">${p1.faction.name}</div>
-          <div class="rp-count">🚩 佔領地盤：<strong>${p1Count}</strong> / ${totalContestable} 塊</div>
-          <div class="rp-score">📊 地盤佔比：<strong>${p1Percent}%</strong></div>
+          <div class="rp-count">📍 最終位置：<strong>第 ${p1.position} / 100 格</strong></div>
+          <div class="rp-score">✅ 答對：<strong>${p1.correctCount}</strong> 題・❌ 答錯：<strong>${p1.wrongCount}</strong> 題</div>
         </div>
         <div class="result-vs">VS</div>
         <div class="result-player-card">
           <div class="rp-avatar">${p2.faction.avatar}</div>
           <div class="rp-name">${p2.faction.name}</div>
-          <div class="rp-count">🚩 佔領地盤：<strong>${p2Count}</strong> / ${totalContestable} 塊</div>
-          <div class="rp-score">📊 地盤佔比：<strong>${p2Percent}%</strong></div>
+          <div class="rp-count">📍 最終位置：<strong>第 ${p2.position} / 100 格</strong></div>
+          <div class="rp-score">✅ 答對：<strong>${p2.correctCount}</strong> 題・❌ 答錯：<strong>${p2.wrongCount}</strong> 題</div>
         </div>
       `;
     }

@@ -1,21 +1,37 @@
 /**
- * 貓狗大戰：常識地盤爭奪戰 - 遊戲整體常數與配置
- * 50 格統一尺寸地盤、六大主題關卡、無分數制度 (純地盤爭奪)、5分鐘限時對決
+ * 貓狗大戰：知識王蛇梯棋 - 遊戲整體常數與配置
+ * 100 格經典蛇梯棋、知識王 750 題庫、無技能純粹益智競技、最先到達第 100 格獲勝
  */
 export const GAME_CONFIG = {
-  // 遊戲時長：5 分鐘 = 300 秒
-  MATCH_DURATION_SECONDS: 300,
-
   // 答題限時：20 秒
   QUIZ_TIME_LIMIT: 20,
 
-  // 答錯冷卻時間 (秒)
-  TILE_COOLDOWN_SECONDS: 15,
-
-  // 棋盤網格設定 (10 欄 x 5 列 = 50 塊均勻尺寸地盤)
+  // 蛇梯棋盤網格設定 (10 欄 x 10 列 = 100 格)
   GRID_COLUMNS: 10,
-  GRID_ROWS: 5,
-  TOTAL_TILES: 50,
+  GRID_ROWS: 10,
+  TOTAL_TILES: 100,
+
+  // 梯子設定 (起點 -> 終點，踩中並答對題目可沿梯子往上爬)
+  LADDERS: {
+    4: 25,
+    9: 31,
+    21: 42,
+    28: 76,
+    51: 67,
+    71: 92,
+    80: 99,
+  },
+
+  // 蛇設定 (蛇頭 -> 蛇尾，踩中並答對留在該格後會順著小蛇滑落)
+  SNAKES: {
+    17: 7,
+    47: 26,
+    62: 19,
+    64: 44,
+    87: 36,
+    95: 75,
+    98: 79,
+  },
 
   // 關卡主題清單
   THEMES: {
@@ -64,7 +80,7 @@ export const GAME_CONFIG = {
       name: '全能知識王擂台',
       icon: '👑',
       subtitle: '五大領域跨界綜合大考驗',
-      desc: '全方位匯集所有主題題庫，隨機快問快答決戰知識王！',
+      desc: '全方位匯集 750 題知識王題庫，隨機快問快答爬梯衝刺！',
       badge: '全能綜合',
     },
   },
@@ -93,29 +109,32 @@ export const GAME_CONFIG = {
     },
   },
 
-  // 電腦強度三段配置 (純以地盤佔領擴張與進攻為核心)
+  // 電腦強度三段配置
   AI_DIFFICULTIES: {
     easy: {
       id: 'easy',
       name: '🟢 呆萌幼幼 (簡單)',
-      desc: '思考悠閒 (7~11秒)，常有小失誤，適合新手或休閒放鬆遊玩',
-      thinkTimeMin: 7000,
-      thinkTimeMax: 11000,
+      desc: '答題節奏輕鬆，較容易答錯退回原格，適合新手與休閒同樂',
+      thinkTimeMin: 900,
+      thinkTimeMax: 1500,
+      answerDelayMin: 1200,
+      answerDelayMax: 1800,
       accuracyByDiff: {
-        1: 0.60,
-        2: 0.45,
-        3: 0.35,
-        4: 0.25,
-        5: 0.18,
+        1: 0.65,
+        2: 0.50,
+        3: 0.40,
+        4: 0.30,
+        5: 0.22,
       },
-      stealAggression: 0.2,
     },
     normal: {
       id: 'normal',
       name: '🟡 活潑寵物 (普通)',
-      desc: '攻防節奏適中 (4.5~7.5秒)，標準智慧對抗，推薦一般挑戰',
-      thinkTimeMin: 4500,
-      thinkTimeMax: 7500,
+      desc: '反應適中，具備標準常識水準，與玩家你來我往公平競速',
+      thinkTimeMin: 800,
+      thinkTimeMax: 1200,
+      answerDelayMin: 1000,
+      answerDelayMax: 1600,
       accuracyByDiff: {
         1: 0.85,
         2: 0.75,
@@ -123,22 +142,22 @@ export const GAME_CONFIG = {
         4: 0.55,
         5: 0.45,
       },
-      stealAggression: 0.5,
     },
     hard: {
       id: 'hard',
       name: '🔴 戰神霸王 (困難)',
-      desc: '極速決策 (2~4秒)、答題神準！專門搶奪相鄰地盤並封鎖前進路線！',
-      thinkTimeMin: 2200,
-      thinkTimeMax: 4200,
+      desc: '知識王級學霸電腦！超高答對率穩健推進，一不留神就會被超車！',
+      thinkTimeMin: 600,
+      thinkTimeMax: 1000,
+      answerDelayMin: 900,
+      answerDelayMax: 1400,
       accuracyByDiff: {
-        1: 0.98,
-        2: 0.92,
-        3: 0.85,
+        1: 0.96,
+        2: 0.90,
+        3: 0.84,
         4: 0.78,
         5: 0.70,
       },
-      stealAggression: 0.85,
     },
   },
 };

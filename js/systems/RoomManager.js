@@ -46,7 +46,7 @@ export class RoomManager {
    */
   async copyInviteMessage(code) {
     const inviteUrl = this.getInviteUrl(code);
-    const text = `🐾 快來跟我一起玩《貓狗大戰：常識地盤爭奪戰》！\n👉 點擊連結直接加入對戰：${inviteUrl}\n（或在遊戲雙人模式輸入房間代碼：【${code}】）`;
+    const text = `🐾 快來跟我一起玩《貓狗大戰：知識王蛇梯棋》！\n👉 點擊連結直接加入對戰：${inviteUrl}\n（或在遊戲雙人模式輸入房間代碼：【${code}】）`;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
