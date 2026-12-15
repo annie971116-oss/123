@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- P2P WebRTC 跨裝置即時連線函式庫 (PeerJS) -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=5.2">
+  <link rel="stylesheet" href="css/style.css?v=5.3">
 </head>
 <body>
 
@@ -19,10 +19,13 @@
   <div id="main-menu" class="screen-container">
     <div class="menu-card">
       <div class="menu-header">
-        <div class="audio-control-bar">
-          <label for="volume-slider" class="volume-label">🔊 音量</label>
-          <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.7">
-          <button id="mute-btn" class="btn-sound-toggle">🔊 音效開</button>
+        <div class="menu-top-bar">
+          <div class="creator-badge">✨ 製作人：Chloe、Steve</div>
+          <div class="audio-control-bar">
+            <label for="volume-slider" class="volume-label">🔊 音量</label>
+            <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.7">
+            <button id="mute-btn" class="btn-sound-toggle">🔊 音效開</button>
+          </div>
         </div>
         <div class="game-logo">
           <span class="logo-pet bounce-slow">🐱</span>
@@ -278,6 +281,9 @@
 
   <!-- ================= 遊戲核心對戰畫面 ================= -->
   <div id="game-screen" class="screen-container hidden">
+    <div class="game-top-meta">
+      <div class="creator-badge">✨ 製作人：Chloe、Steve</div>
+    </div>
     <!-- 頂部 HUD 資訊列 -->
     <header class="game-hud">
       <!-- 左上角：玩家 1 -->

@@ -70,12 +70,41 @@ body {
   margin-bottom: 24px;
 }
 
+.menu-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.creator-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #FFF5F8 0%, #F0F6FF 100%);
+  border: 1.5px solid #FFD4E2;
+  border-radius: 14px;
+  padding: 5px 14px;
+  font-family: 'Baloo 2', 'Nunito', sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-dark);
+  box-shadow: 0 3px 10px rgba(255, 107, 139, 0.1);
+}
+
+.game-top-meta {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+
 .audio-control-bar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-bottom: 12px;
   font-size: 13px;
   font-weight: 700;
   color: var(--text-muted);
