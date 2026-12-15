@@ -1,14 +1,14 @@
-import { GAME_CONFIG } from './config.js?v=5.1';
-import { questionManager } from './data/questions.js?v=5.1';
-import { AudioSystem } from './core/AudioSystem.js?v=5.1';
-import { GameLoop } from './core/GameLoop.js?v=5.1';
-import { RoomManager } from './systems/RoomManager.js?v=5.1';
-import { AISystem } from './systems/AISystem.js?v=5.1';
-import { Player } from './entities/Player.js?v=5.1';
-import { Board } from './entities/Board.js?v=5.1';
-import { HUD } from './ui/HUD.js?v=5.1';
-import { QuizModal } from './ui/QuizModal.js?v=5.1';
-import { Menu } from './ui/Menu.js?v=5.1';
+import { GAME_CONFIG } from './config.js?v=5.2';
+import { questionManager } from './data/questions.js?v=5.2';
+import { AudioSystem } from './core/AudioSystem.js?v=5.2';
+import { GameLoop } from './core/GameLoop.js?v=5.2';
+import { RoomManager } from './systems/RoomManager.js?v=5.2';
+import { AISystem } from './systems/AISystem.js?v=5.2';
+import { Player } from './entities/Player.js?v=5.2';
+import { Board } from './entities/Board.js?v=5.2';
+import { HUD } from './ui/HUD.js?v=5.2';
+import { QuizModal } from './ui/QuizModal.js?v=5.2';
+import { Menu } from './ui/Menu.js?v=5.2';
 
 /**
  * 貓狗大戰：知識王蛇梯棋 - 主控制器 (Main Application Controller)

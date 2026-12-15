@@ -37,40 +37,55 @@ export class Board {
   }
 
   /**
-   * 依格號與主題計算合理平衡的知識王題目難度 (1~5)
-   * 「全能知識王擂台」跨五大領域，維持以 1~3 星為主的友善平衡分佈
+   * 依 20 格為一區間，建立精確百分比分佈的難度洗牌池（1~100格）
+   * (1)  1~20格：50% 一星 (10題), 50% 二星 (10題)
+   * (2) 21~40格：40% 一星 (8題),  40% 二星 (8題),  20% 三星 (4題)
+   * (3) 41~60格：25% 一星 (5題),  40% 二星 (8題),  25% 三星 (5題), 10% 四星 (2題)
+   * (4) 61~80格：10% 一星 (2題),  30% 二星 (6題),  30% 三星 (6題), 20% 四星 (4題), 10% 五星 (2題)
+   * (5) 81~100格：10% 二星 (2題), 20% 三星 (4題),  35% 四星 (7題), 35% 五星 (7題)
+   */
+  generateBandDifficultyList() {
+    const bands = [
+      { 1: 10, 2: 10 },
+      { 1: 8, 2: 8, 3: 4 },
+      { 1: 5, 2: 8, 3: 5, 4: 2 },
+      { 1: 2, 2: 6, 3: 6, 4: 4, 5: 2 },
+      { 2: 2, 3: 4, 4: 7, 5: 7 },
+    ];
+
+    const result = [];
+    for (const spec of bands) {
+      const pool = [];
+      for (const [starStr, count] of Object.entries(spec)) {
+        const star = Number(starStr);
+        for (let i = 0; i < count; i++) {
+          pool.push(star);
+        }
+      }
+      result.push(...this.shuffleArray(pool));
+    }
+    return result;
+  }
+
+  /**
+   * 依格號取得備用難度
    */
   getDifficultyForTile(tileNumber) {
+    if (tileNumber <= 20) return Math.random() < 0.5 ? 1 : 2;
+    if (tileNumber <= 40) {
+      const r = Math.random();
+      return r < 0.4 ? 1 : r < 0.8 ? 2 : 3;
+    }
+    if (tileNumber <= 60) {
+      const r = Math.random();
+      return r < 0.25 ? 1 : r < 0.65 ? 2 : r < 0.9 ? 3 : 4;
+    }
+    if (tileNumber <= 80) {
+      const r = Math.random();
+      return r < 0.1 ? 1 : r < 0.4 ? 2 : r < 0.7 ? 3 : r < 0.9 ? 4 : 5;
+    }
     const r = Math.random();
-
-    if (this.currentTheme === 'all') {
-      if (tileNumber <= 35) {
-        return r < 0.65 ? 1 : 2;
-      }
-      if (tileNumber <= 75) {
-        if (r < 0.35) return 1;
-        if (r < 0.80) return 2;
-        return 3;
-      }
-      if (r < 0.20) return 1;
-      if (r < 0.65) return 2;
-      if (r < 0.95) return 3;
-      return 4;
-    }
-
-    // 單一主題關卡分佈
-    if (tileNumber <= 30) {
-      return r < 0.60 ? 1 : 2;
-    }
-    if (tileNumber <= 70) {
-      if (r < 0.25) return 1;
-      if (r < 0.70) return 2;
-      return 3;
-    }
-    if (r < 0.15) return 2;
-    if (r < 0.65) return 3;
-    if (r < 0.90) return 4;
-    return 5;
+    return r < 0.1 ? 2 : r < 0.3 ? 3 : r < 0.65 ? 4 : 5;
   }
 
   /**
@@ -217,7 +232,8 @@ export class Board {
     const { ladders, snakes } = this.generateRandomSnakesAndLadders();
     this.ladders = ladders;
     this.snakes = snakes;
-    this.buildTiles();
+    const difficulties = this.generateBandDifficultyList();
+    this.buildTiles(difficulties);
   }
 
   /**

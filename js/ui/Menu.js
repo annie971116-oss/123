@@ -18,7 +18,6 @@ export class Menu {
     // 步驟區塊 DOM
     this.stepMode = document.getElementById('menu-step-mode');
     this.stepOnlineChoice = document.getElementById('menu-step-online-choice');
-    this.stepStage = document.getElementById('menu-step-stage');
     this.stepAIDiff = document.getElementById('menu-step-ai-diff');
     this.stepRoomHost = document.getElementById('menu-step-room-host');
     this.stepRoomJoin = document.getElementById('menu-step-room-join');
@@ -56,9 +55,9 @@ export class Menu {
     this.lobbyCountdownBanner = document.getElementById('lobby-countdown-banner');
     this.lobbyCountdownNum = document.getElementById('lobby-countdown-num');
 
-    // 當前選擇設定
+    // 當前選擇設定 (題目類型一律固定為「全能知識王擂台」)
     this.selectedMode = 'ai'; // 'ai' | 'online' | 'hotseat'
-    this.selectedStage = 'all'; // 'all' | 'life' | 'nature' | 'world' | 'anime' | 'food'
+    this.selectedStage = 'all';
     this.selectedAIDifficulty = 'normal'; // 'easy' | 'normal' | 'hard'
     this.selectedAvatar = 'cat'; // 'cat' | 'dog'
     this.roomCode = '';
@@ -101,8 +100,8 @@ export class Menu {
       btnModeAI.addEventListener('click', () => {
         this.audio.playClick();
         this.selectedMode = 'ai';
-        this.updateStageStepUI();
-        this.goToStep('stage');
+        this.selectedStage = 'all';
+        this.goToStep('ai-diff');
       });
     }
 
@@ -110,6 +109,7 @@ export class Menu {
       btnModeOnline.addEventListener('click', () => {
         this.audio.playClick();
         this.selectedMode = 'online';
+        this.selectedStage = 'all';
         this.goToStep('online-choice');
       });
     }
@@ -118,8 +118,8 @@ export class Menu {
       btnModeHotseat.addEventListener('click', () => {
         this.audio.playClick();
         this.selectedMode = 'hotseat';
-        this.updateStageStepUI();
-        this.goToStep('stage');
+        this.selectedStage = 'all';
+        this.goToStep('avatar');
       });
     }
 
@@ -132,10 +132,11 @@ export class Menu {
       btnChoiceCreate.addEventListener('click', () => {
         this.audio.playClick();
         this.isRoomHost = true;
+        this.selectedStage = 'all';
         this.selectedAvatar = 'cat';
         this.oppLobbyAvatar = 'dog';
-        this.updateStageStepUI();
-        this.goToStep('stage');
+        this.setupOnlineHostRoom();
+        this.goToStep('room-host');
       });
     }
 
@@ -143,6 +144,7 @@ export class Menu {
       btnChoiceJoin.addEventListener('click', () => {
         this.audio.playClick();
         this.isRoomHost = false;
+        this.selectedStage = 'all';
         this.selectedAvatar = 'dog';
         this.oppLobbyAvatar = 'cat';
         this.resetJoinInputUI();
@@ -157,48 +159,7 @@ export class Menu {
       });
     }
 
-    // 4. 步驟 2: 關卡主題選擇卡片
-    const stageCards = document.querySelectorAll('.stage-card');
-    stageCards.forEach((card) => {
-      card.addEventListener('click', () => {
-        this.audio.playClick();
-        stageCards.forEach((c) => c.classList.remove('selected'));
-        card.classList.add('selected');
-        this.selectedStage = card.dataset.stage || 'all';
-      });
-    });
-
-    const btnStageBack = document.getElementById('btn-stage-back');
-    const btnStageNext = document.getElementById('btn-stage-next');
-
-    if (btnStageBack) {
-      btnStageBack.addEventListener('click', () => {
-        this.audio.playClick();
-        if (this.selectedMode === 'online') {
-          this.goToStep('online-choice');
-        } else {
-          this.goToStep('mode');
-        }
-      });
-    }
-
-    if (btnStageNext) {
-      btnStageNext.addEventListener('click', () => {
-        this.audio.playClick();
-        if (this.selectedMode === 'ai') {
-          this.goToStep('ai-diff');
-        } else if (this.selectedMode === 'online') {
-          // 房主自選主題後，進入生成專屬房間代碼
-          this.setupOnlineHostRoom();
-          this.goToStep('room-host');
-        } else {
-          // 同機雙人模式
-          this.goToStep('avatar');
-        }
-      });
-    }
-
-    // 5. 步驟 3-A: 電腦難度強度選擇
+    // 4. 步驟 2-A: 電腦難度強度選擇
     const diffCards = document.querySelectorAll('.ai-diff-card');
     diffCards.forEach((card) => {
       card.addEventListener('click', () => {
@@ -215,7 +176,7 @@ export class Menu {
     if (btnAIDiffBack) {
       btnAIDiffBack.addEventListener('click', () => {
         this.audio.playClick();
-        this.goToStep('stage');
+        this.goToStep('mode');
       });
     }
 
@@ -226,7 +187,7 @@ export class Menu {
       });
     }
 
-    // 6. 步驟 3-B: 房主專屬等待房間按鈕
+    // 5. 步驟 2-B: 房主專屬等待房間按鈕
     if (this.btnHostCopyCode) {
       this.btnHostCopyCode.addEventListener('click', async () => {
         this.audio.playClick();
@@ -243,7 +204,7 @@ export class Menu {
       btnRoomHostBack.addEventListener('click', () => {
         this.audio.playClick();
         this.roomManager.cleanup();
-        this.goToStep('stage');
+        this.goToStep('online-choice');
       });
     }
 
@@ -335,7 +296,7 @@ export class Menu {
         if (this.selectedMode === 'ai') {
           this.goToStep('ai-diff');
         } else {
-          this.goToStep('stage');
+          this.goToStep('mode');
         }
       });
     }
@@ -364,24 +325,6 @@ export class Menu {
         this.gameOverModal?.classList.add('hidden');
         this.showMenu();
       });
-    }
-  }
-
-  /**
-   * 根據模式更新關卡選擇畫面的標題與按鈕文字
-   */
-  updateStageStepUI() {
-    const heading = document.getElementById('stage-step-heading');
-    const btnNext = document.getElementById('btn-stage-next');
-    if (this.selectedMode === 'online') {
-      if (heading) heading.textContent = '【房主開房】請挑選挑戰關卡主題（150題/主題）';
-      if (btnNext) btnNext.textContent = '下一步：生成房間代碼 ➔';
-    } else if (this.selectedMode === 'ai') {
-      if (heading) heading.textContent = '【步驟 2】請挑選挑戰關卡主題（150題/主題）';
-      if (btnNext) btnNext.textContent = '下一步：選擇電腦強度 ➔';
-    } else {
-      if (heading) heading.textContent = '【步驟 2】請挑選挑戰關卡主題（150題/主題）';
-      if (btnNext) btnNext.textContent = '下一步：選擇形象 ➔';
     }
   }
 
@@ -807,7 +750,6 @@ export class Menu {
   goToStep(stepName) {
     this.stepMode?.classList.add('hidden');
     this.stepOnlineChoice?.classList.add('hidden');
-    this.stepStage?.classList.add('hidden');
     this.stepAIDiff?.classList.add('hidden');
     this.stepRoomHost?.classList.add('hidden');
     this.stepRoomJoin?.classList.add('hidden');
@@ -816,7 +758,6 @@ export class Menu {
 
     if (stepName === 'mode') this.stepMode?.classList.remove('hidden');
     if (stepName === 'online-choice') this.stepOnlineChoice?.classList.remove('hidden');
-    if (stepName === 'stage') this.stepStage?.classList.remove('hidden');
     if (stepName === 'ai-diff') this.stepAIDiff?.classList.remove('hidden');
     if (stepName === 'room-host') this.stepRoomHost?.classList.remove('hidden');
     if (stepName === 'room-join') this.stepRoomJoin?.classList.remove('hidden');

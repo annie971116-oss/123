@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- P2P WebRTC 跨裝置即時連線函式庫 (PeerJS) -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=5.1">
+  <link rel="stylesheet" href="css/style.css?v=5.2">
 </head>
 <body>
 
@@ -74,16 +74,16 @@
             <div class="choice-icon">👑</div>
             <div class="choice-info">
               <h3>創建房間（我是房主）</h3>
-              <p>由您自由挑選挑戰主題，生成專屬 6 碼代碼並邀請好友加入！</p>
+              <p>一鍵生成專屬 6 碼房間代碼，邀請好友進入「全能知識王擂台」對戰！</p>
             </div>
-            <span class="choice-badge">自選主題</span>
+            <span class="choice-badge">一鍵開房</span>
           </div>
 
           <div id="btn-choice-join" class="online-choice-card card-join">
             <div class="choice-icon">🚀</div>
             <div class="choice-info">
               <h3>加入房間（我是訪客）</h3>
-              <p>輸入好友分享的 6 碼房間代碼，直接連線進入好友的關卡擂台！</p>
+              <p>輸入好友分享的 6 碼房間代碼，直接連線進入對戰大廳！</p>
             </div>
             <span class="choice-badge">快速連線</span>
           </div>
@@ -94,80 +94,9 @@
         </div>
       </div>
 
-      <!-- 步驟 2: 關卡主題選擇 -->
-      <div id="menu-step-stage" class="menu-step hidden">
-        <h2 class="step-heading" id="stage-step-heading">【步驟 2】請選擇挑戰關卡主題</h2>
-        <div class="stage-cards-grid">
-          <div class="stage-card" data-stage="life">
-            <div class="stage-icon">🌿</div>
-            <div class="stage-info">
-              <div class="stage-title">生活常識館</div>
-              <div class="stage-sub">居家生活・健康衛生・日常智慧</div>
-              <p class="stage-desc">洗手五步驟、生活冷知識與健康衛生大考驗！</p>
-            </div>
-            <div class="stage-badge">150道精選題</div>
-          </div>
-
-          <div class="stage-card" data-stage="nature">
-            <div class="stage-icon">🔬</div>
-            <div class="stage-info">
-              <div class="stage-title">自然科學殿堂</div>
-              <div class="stage-sub">可愛動物・宇宙星空・自然奧秘</div>
-              <p class="stage-desc">貓狗趣味習性、神奇大自然、天文與物理現象！</p>
-            </div>
-            <div class="stage-badge">150道精選題</div>
-          </div>
-
-          <div class="stage-card" data-stage="world">
-            <div class="stage-icon">🗺️</div>
-            <div class="stage-info">
-              <div class="stage-title">環遊世界地理</div>
-              <div class="stage-sub">各國名勝・世界地標・地理風情</div>
-              <p class="stage-desc">世界名勝古蹟、名城地標與各國地理大百科！</p>
-            </div>
-            <div class="stage-badge">150道精選題</div>
-          </div>
-
-          <div class="stage-card" data-stage="anime">
-            <div class="stage-icon">🎬</div>
-            <div class="stage-info">
-              <div class="stage-title">動漫娛樂小鎮</div>
-              <div class="stage-sub">童話故事・經典動漫・影視角色</div>
-              <p class="stage-desc">人氣卡通明星、經典動漫名作與童話奇幻世界！</p>
-            </div>
-            <div class="stage-badge">150道精選題</div>
-          </div>
-
-          <div class="stage-card" data-stage="food">
-            <div class="stage-icon">🍔</div>
-            <div class="stage-info">
-              <div class="stage-title">吃貨美食天地</div>
-              <div class="stage-sub">美味小吃・甜點飲料・料理文化</div>
-              <p class="stage-desc">夜市必吃小吃、甜點飲品由來與各國特色美食！</p>
-            </div>
-            <div class="stage-badge">150道精選題</div>
-          </div>
-
-          <div class="stage-card selected" data-stage="all">
-            <div class="stage-icon">👑</div>
-            <div class="stage-info">
-              <div class="stage-title">全能知識王擂台</div>
-              <div class="stage-sub">五大領域跨界綜合大擂台</div>
-              <p class="stage-desc">全方位匯集 750 道題庫，五大領域隨機快問快答！</p>
-            </div>
-            <div class="stage-badge highlight">750題全收錄</div>
-          </div>
-        </div>
-
-        <div class="step-actions">
-          <button id="btn-stage-back" class="btn-action btn-copy">⬅ 上一步</button>
-          <button id="btn-stage-next" class="btn-action btn-primary">下一步：確認關卡 ➔</button>
-        </div>
-      </div>
-
-      <!-- 步驟 3-A: 電腦強度選擇 (單人模式專屬) -->
+      <!-- 步驟 2-A: 電腦強度選擇 (單人模式專屬) -->
       <div id="menu-step-ai-diff" class="menu-step hidden">
-        <h2 class="step-heading">【步驟 3】請選擇電腦對手難度強度</h2>
+        <h2 class="step-heading">【步驟 2】請選擇電腦對手難度強度</h2>
         <div class="ai-diff-grid">
           <div id="btn-ai-easy" class="ai-diff-card card-diff-easy" data-diff="easy">
             <div class="diff-icon">🌱</div>
@@ -192,18 +121,18 @@
         </div>
 
         <div class="step-actions">
-          <button id="btn-ai-diff-back" class="btn-action btn-copy">⬅ 返回重選關卡</button>
+          <button id="btn-ai-diff-back" class="btn-action btn-copy">⬅ 返回重選模式</button>
           <button id="btn-ai-diff-next" class="btn-action btn-primary">下一步：選擇形象 ➔</button>
         </div>
       </div>
 
-      <!-- 步驟 3-B: 房主專屬等待房間 -->
+      <!-- 步驟 2-B: 房主專屬等待房間 -->
       <div id="menu-step-room-host" class="menu-step hidden">
         <h2 class="step-heading">【房主開房】專屬對戰房間已就緒</h2>
         <div class="room-action-wrap">
           <div class="room-box">
             <div id="host-stage-theme-display" class="room-stage-pill">
-              🎯 已選定關卡主題：👑 全能知識王擂台
+              🎯 挑戰擂台：👑 全能知識王擂台（750 題全收錄）
             </div>
             <div class="room-label">👑 您的專屬房間邀請代碼：</div>
             <div id="host-room-code-display" class="room-code-badge">------</div>
@@ -214,7 +143,7 @@
           </div>
 
           <div class="step-actions">
-            <button id="btn-room-host-back" class="btn-action btn-copy">⬅ 返回重選主題</button>
+            <button id="btn-room-host-back" class="btn-action btn-copy">⬅ 返回選擇方式</button>
           </div>
         </div>
       </div>
@@ -311,9 +240,9 @@
         </div>
       </div>
 
-      <!-- 步驟 4: 選擇形象 (貓或狗) - 單人/同機模式使用 -->
+      <!-- 選擇形象 (貓或狗) - 單人/同機模式使用 -->
       <div id="menu-step-avatar" class="menu-step hidden">
-        <h2 class="step-heading">【步驟 4】請選擇您的代表形象</h2>
+        <h2 class="step-heading">請選擇您的代表形象</h2>
         <div class="avatar-select-grid">
           <div id="btn-choose-cat" class="avatar-card card-cat selected">
             <div class="avatar-emoji">🐱</div>
@@ -493,7 +422,7 @@
     </div>
   </div>
 
-  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=5.1) -->
-  <script type="module" src="js/main.js?v=5.1"></script>
+  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=5.2) -->
+  <script type="module" src="js/main.js?v=5.2"></script>
 </body>
 </html>
