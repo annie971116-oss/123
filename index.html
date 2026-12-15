@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- P2P WebRTC 跨裝置即時連線函式庫 (PeerJS) -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=5.0">
+  <link rel="stylesheet" href="css/style.css?v=5.1">
 </head>
 <body>
 
@@ -338,10 +338,10 @@
 
       <div class="menu-rules-summary">
         <strong>📖 蛇梯棋核心玩法：</strong>
-        <span>1. 全場共 100 格，雙方自第 1 格出發</span>・
-        <span>2. 輪流擲骰子決定前進步數</span>・
-        <span>3. 抵達格子後回答知識王題目</span>・
-        <span>4. 答對停留在格子上（觸發梯子🪜上升 / 小蛇🐍滑落），答錯則退回原本的格子</span>・
+        <span>1. 全場共 100 格，每局隨機放置 7 座梯子與 7 條小蛇</span>・
+        <span>2. 輪流擲骰子決定步數並回答知識王題目</span>・
+        <span>3. 普通格答對留駐、答錯退回原格</span>・
+        <span>4. 🪜梯子格答對爬梯、答錯留駐該格；🐍蛇頭格答對閃避留駐、答錯滑落蛇尾</span>・
         <span>5. 最先到達第 100 格者獲勝！</span>
       </div>
     </div>
@@ -433,7 +433,7 @@
 
     <!-- 底部操作提示 -->
     <footer class="game-footer">
-      <p class="footer-tip">🎲 <strong>蛇梯棋規則：</strong>擲骰前進後需回答知識王題目；<strong>答對</strong>待在格子上（🪜梯子上升 / 🐍小蛇滑落），<strong>答錯</strong>退回原本的格子！最先抵達 <strong>第 100 格</strong> 者獲勝！</p>
+      <p class="footer-tip">🎲 <strong>規則提醒：</strong>普通格答對停留、答錯退回原格；<strong>🪜梯子格</strong>答對爬梯、答錯留駐本格；<strong>🐍蛇頭格</strong>答對閃避留駐、答錯滑落蛇尾！</p>
     </footer>
   </div>
 
@@ -442,6 +442,7 @@
     <div class="quiz-card pop-in">
       <div class="quiz-header">
         <div id="quiz-title" class="quiz-title">🐾 到達格子挑戰中...</div>
+        <div id="quiz-rule-hint" class="quiz-rule-hint rule-normal">🚩 普通格：答對留駐本格｜答錯退回原格</div>
         <div class="quiz-timer-wrap">
           <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
         </div>
@@ -492,7 +493,7 @@
     </div>
   </div>
 
-  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=5.0) -->
-  <script type="module" src="js/main.js?v=5.0"></script>
+  <!-- 應用程式模組進入點 (加上快取破壞參數 ?v=5.1) -->
+  <script type="module" src="js/main.js?v=5.1"></script>
 </body>
 </html>

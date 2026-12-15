@@ -3,7 +3,7 @@ import { AudioSystem } from '../core/AudioSystem.js';
 
 /**
  * 常識問答彈窗控制器 (Quiz Modal) - 蛇梯棋知識王版
- * 負責在作答題目上方顯示「題目類型」、四選一題目、20秒倒數進度條與答對停留/答錯退回回饋
+ * 顯示格子類型規則 (普通/梯子/蛇頭)、在作答題目上方顯示「題目類型」、四選一題目、20秒倒數與結果回饋
  */
 export class QuizModal {
   constructor({ onTimeUp = () => {} } = {}) {
@@ -12,6 +12,7 @@ export class QuizModal {
 
     this.modalEl = document.getElementById('quiz-modal');
     this.titleEl = document.getElementById('quiz-title');
+    this.ruleHintEl = document.getElementById('quiz-rule-hint');
     this.categoryBadgeEl = document.getElementById('quiz-category-badge');
     this.questionEl = document.getElementById('quiz-question');
     this.optionsContainer = document.getElementById('quiz-options');
@@ -27,11 +28,6 @@ export class QuizModal {
 
   /**
    * 彈出題目並等待使用者作答
-   * @param {Object} question - 知識王題目物件
-   * @param {Object} targetTile - 抵達的蛇梯棋格子實體
-   * @param {string} factionId - 作答玩家陣營 ('cat' | 'dog')
-   * @param {number} prevPosition - 擲骰前原本所在格號 (答錯退回此格)
-   * @returns {Promise<{ correct: boolean, targetTile: Object }>}
    */
   askQuestion(question, targetTile, factionId, prevPosition = 1) {
     return new Promise((resolve) => {
@@ -44,7 +40,21 @@ export class QuizModal {
       const catName = question.categoryName || '趣味常識';
       const stars = '⭐'.repeat(question.difficulty || targetTile.difficulty || 1);
 
-      this.titleEl.innerHTML = `${faction.avatar} 【${faction.name}】到達第 #${targetTile.tileNumber} 格・答題挑戰`;
+      this.titleEl.innerHTML = `${faction.avatar} 【${faction.name}】到達第 #${targetTile.tileNumber} 格`;
+
+      // 顯示該格位對應的蛇梯/普通格賞罰規則
+      if (this.ruleHintEl) {
+        if (targetTile.ladderTo) {
+          this.ruleHintEl.className = 'quiz-rule-hint rule-ladder';
+          this.ruleHintEl.innerHTML = `🪜 <strong>梯子幸運格：</strong>答對搭上梯子直達第 #${targetTile.ladderTo} 格｜答錯留駐第 #${targetTile.tileNumber} 格`;
+        } else if (targetTile.snakeTo) {
+          this.ruleHintEl.className = 'quiz-rule-hint rule-snake';
+          this.ruleHintEl.innerHTML = `🐍 <strong>蛇頭危機格：</strong>答對閃避並留駐第 #${targetTile.tileNumber} 格｜答錯滑落至第 #${targetTile.snakeTo} 格`;
+        } else {
+          this.ruleHintEl.className = 'quiz-rule-hint rule-normal';
+          this.ruleHintEl.innerHTML = `🚩 <strong>普通格：</strong>答對留駐第 #${targetTile.tileNumber} 格｜答錯退回原本第 #${prevPosition} 格`;
+        }
+      }
 
       // 在作答題目上方顯著顯示「題目類型」與難度
       if (this.categoryBadgeEl) {
@@ -61,7 +71,6 @@ export class QuizModal {
       this.feedbackEl.className = 'quiz-feedback hidden';
       this.feedbackEl.innerHTML = '';
 
-      // 生成四個選項按鈕
       this.optionsContainer.innerHTML = '';
       const letters = ['A', 'B', 'C', 'D'];
       question.options.forEach((optText, idx) => {
@@ -74,10 +83,7 @@ export class QuizModal {
         this.optionsContainer.appendChild(btn);
       });
 
-      // 顯示彈窗
       this.modalEl.classList.remove('hidden');
-
-      // 啟動 20 秒倒數計時條
       this.startCountdown(question, targetTile, prevPosition);
     });
   }
@@ -126,31 +132,40 @@ export class QuizModal {
     });
 
     this.feedbackEl.classList.remove('hidden');
+
     if (isCorrect) {
       this.audio.playCorrect();
       this.feedbackEl.className = 'quiz-feedback success';
 
-      let extraNote = `成功留駐第 #${targetTile.tileNumber} 格！`;
+      let outcomeNote = `成功留駐第 #${targetTile.tileNumber} 格！`;
       if (targetTile.tileNumber === 100) {
-        extraNote = `👑 恭喜通過終極考驗！正式登上第 100 格獲得勝利！`;
+        outcomeNote = `👑 恭喜通過終極考驗！正式登上第 100 格獲得勝利！`;
       } else if (targetTile.ladderTo) {
-        extraNote = `🪜 留在第 #${targetTile.tileNumber} 格，接著沿梯子直上第 #${targetTile.ladderTo} 格！`;
+        outcomeNote = `🪜 太棒了！成功搭上梯子，即將沿梯直上第 #${targetTile.ladderTo} 格！`;
       } else if (targetTile.snakeTo) {
-        extraNote = `🐍 留在第 #${targetTile.tileNumber} 格，不過踩中蛇頭將滑落至第 #${targetTile.snakeTo} 格！`;
+        outcomeNote = `🛡️ 漂亮閃避！成功避開小蛇，穩穩待在第 #${targetTile.tileNumber} 格！`;
       }
 
       this.feedbackEl.innerHTML = `
-        <strong>🎉 太棒了！回答正確！</strong>
-        <p>${extraNote}</p>
+        <strong>🎉 回答正確！</strong>
+        <p>${outcomeNote}</p>
         <p class="explanation">💡 知識解析：${question.explanation}</p>
       `;
     } else {
       this.audio.playWrong();
       this.feedbackEl.className = 'quiz-feedback failure';
       const reason = isTimeout ? '⏰ 作答時間到！' : '❌ 糟糕，答案選錯了！';
+
+      let outcomeNote = `挑戰失敗，棋子將退回原本的第 #${prevPosition} 格！`;
+      if (targetTile.ladderTo) {
+        outcomeNote = `😅 無緣搭上梯子，將待在第 #${targetTile.tileNumber} 格！`;
+      } else if (targetTile.snakeTo) {
+        outcomeNote = `🐍 慘遭頑皮小蛇捲下，將滑落至第 #${targetTile.snakeTo} 格！`;
+      }
+
       this.feedbackEl.innerHTML = `
         <strong>${reason}</strong>
-        <p>挑戰失敗，棋子將退回原本的第 #${prevPosition} 格！</p>
+        <p>${outcomeNote}</p>
         <p class="explanation">💡 趣味常識：${question.explanation}</p>
       `;
     }
@@ -164,9 +179,6 @@ export class QuizModal {
     }, isCorrect ? 1400 : 2200);
   }
 
-  /**
-   * 強制關閉作答彈窗 (用於提前結束本局對決)
-   */
   close() {
     if (this.timer) {
       clearInterval(this.timer);

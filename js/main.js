@@ -1,14 +1,14 @@
-import { GAME_CONFIG } from './config.js?v=5.0';
-import { questionManager } from './data/questions.js?v=5.0';
-import { AudioSystem } from './core/AudioSystem.js?v=5.0';
-import { GameLoop } from './core/GameLoop.js?v=5.0';
-import { RoomManager } from './systems/RoomManager.js?v=5.0';
-import { AISystem } from './systems/AISystem.js?v=5.0';
-import { Player } from './entities/Player.js?v=5.0';
-import { Board } from './entities/Board.js?v=5.0';
-import { HUD } from './ui/HUD.js?v=5.0';
-import { QuizModal } from './ui/QuizModal.js?v=5.0';
-import { Menu } from './ui/Menu.js?v=5.0';
+import { GAME_CONFIG } from './config.js?v=5.1';
+import { questionManager } from './data/questions.js?v=5.1';
+import { AudioSystem } from './core/AudioSystem.js?v=5.1';
+import { GameLoop } from './core/GameLoop.js?v=5.1';
+import { RoomManager } from './systems/RoomManager.js?v=5.1';
+import { AISystem } from './systems/AISystem.js?v=5.1';
+import { Player } from './entities/Player.js?v=5.1';
+import { Board } from './entities/Board.js?v=5.1';
+import { HUD } from './ui/HUD.js?v=5.1';
+import { QuizModal } from './ui/QuizModal.js?v=5.1';
+import { Menu } from './ui/Menu.js?v=5.1';
 
 /**
  * 貓狗大戰：知識王蛇梯棋 - 主控制器 (Main Application Controller)
@@ -298,6 +298,7 @@ class GameApp {
         stage: this.selectedStage,
         hostFaction: this.myFaction,
         guestFaction: this.opponentFaction,
+        layout: this.board.exportLayout(),
       });
       this.hud.showCombatBanner('🎲 雙人線上蛇梯棋開戰！由房主先擲骰！', 'golden', 4000);
     } else {
@@ -320,6 +321,7 @@ class GameApp {
             stage: this.selectedStage,
             hostFaction: this.myFaction,
             guestFaction: this.opponentFaction,
+            layout: this.board.exportLayout(),
           });
         }
         break;
@@ -343,7 +345,11 @@ class GameApp {
           };
           this.currentTurnFaction = this.opponentFaction; // 房主先攻
 
-          this.board.generate(this.selectedStage);
+          if (msg.layout) {
+            this.board.importLayout(msg.layout);
+          } else {
+            this.board.generate(this.selectedStage);
+          }
           this.hud.setupPlayers(this.myPlayer, this.opponentPlayer);
           this.hud.updateTurnBadge(this.currentTurnFaction, this.myFaction, this.gameMode);
           this.renderBoard();
@@ -374,44 +380,12 @@ class GameApp {
         remoteActor.correctCount = msg.correctCount;
         remoteActor.wrongCount = msg.wrongCount;
 
-        if (msg.correct) {
-          remoteActor.position = msg.landedPos;
-          if (msg.finalPos !== msg.landedPos) {
-            if (msg.finalPos > msg.landedPos) {
-              this.audio.playLadder();
-              this.hud.showCombatBanner(
-                `🪜 對手答對並踩中梯子！直上第 #${msg.finalPos} 格！`,
-                'golden',
-                3500
-              );
-            } else {
-              this.audio.playSnake();
-              this.hud.showCombatBanner(
-                `🐍 對手雖然答對，但踩中蛇頭滑落至第 #${msg.finalPos} 格！`,
-                'bomb',
-                3500
-              );
-            }
-            await this.sleep(300);
-          } else {
-            this.audio.playCorrect();
-            this.hud.showCombatBanner(
-              `✅ 對手答對了，順利停留在第 #${msg.finalPos} 格！`,
-              'info',
-              2800
-            );
-          }
-          remoteActor.position = msg.finalPos;
-        } else {
-          this.audio.playWrong();
-          this.hud.showCombatBanner(
-            `❌ 對手答錯了，退回原本的第 #${msg.prevPos} 格！`,
-            'info',
-            2800
-          );
-          await this.animateRetreat(remoteActor, msg.landedPos, msg.prevPos);
-        }
+        const landedTile = this.board.getTileByNumber(msg.landedPos);
+        await this.resolveTurnOutcome(remoteActor, landedTile, msg.prevPos, msg.correct, '對手');
+        if (this.isGameOver) return;
 
+        // 確保雙端最終格號完全一致
+        remoteActor.position = msg.finalPos;
         this.highlightedTileNum = null;
         this.hud.updateStats(this.myPlayer, this.opponentPlayer);
         this.renderBoard();
@@ -560,52 +534,18 @@ class GameApp {
     const result = await this.quizModal.askQuestion(question, landedTile, actor.factionId, prevPos);
     if (this.isGameOver) return;
 
-    // 4. 判定答題結果：答對留在格子（並檢查蛇/梯），答錯回到原本格子
+    // 4. 判定答題結果：
+    // - 梯子格：答對搭上梯子，答錯待在該格但不爬梯子
+    // - 蛇頭格：答對待在該格不搭蛇，答錯則搭上蛇滑落
+    // - 普通格：答對待在該格，答錯退回原本格子
     if (result.correct) {
       actor.correctCount += 1;
-      actor.position = landedPos;
-
-      if (landedTile.ladderTo) {
-        actor.ladderCount += 1;
-        const targetUp = landedTile.ladderTo;
-        this.audio.playLadder();
-        this.hud.showCombatBanner(
-          `🪜 太幸運啦！${actor.faction.avatar} 答對並踩中梯子，直上第 #${targetUp} 格！`,
-          'golden',
-          3800
-        );
-        await this.sleep(400);
-        if (this.isGameOver) return;
-        actor.position = targetUp;
-      } else if (landedTile.snakeTo) {
-        actor.snakeCount += 1;
-        const targetDown = landedTile.snakeTo;
-        this.audio.playSnake();
-        this.hud.showCombatBanner(
-          `🐍 哎呀！${actor.faction.avatar} 留在第 #${landedPos} 格遇到小蛇，滑落至第 #${targetDown} 格！`,
-          'bomb',
-          3800
-        );
-        await this.sleep(400);
-        if (this.isGameOver) return;
-        actor.position = targetDown;
-      } else {
-        this.hud.showCombatBanner(
-          `✅ 答對了！${actor.faction.avatar} 成功待在第 #${landedPos} 格！`,
-          'info',
-          2800
-        );
-      }
     } else {
       actor.wrongCount += 1;
-      this.hud.showCombatBanner(
-        `❌ 答錯了！${actor.faction.avatar} 退回原本的第 #${prevPos} 格！`,
-        'bomb',
-        3000
-      );
-      await this.animateRetreat(actor, landedPos, prevPos);
-      if (this.isGameOver) return;
     }
+
+    await this.resolveTurnOutcome(actor, landedTile, prevPos, result.correct, actor.faction.name);
+    if (this.isGameOver) return;
 
     this.highlightedTileNum = null;
     this.hud.updateStats(this.myPlayer, this.opponentPlayer);
@@ -646,7 +586,83 @@ class GameApp {
   }
 
   /**
-   * 電腦 AI 回合自動流程：擲骰 -> 跳步 -> 知識王判定 -> 停留/爬梯/滑蛇或退回原格
+   * 統一處理玩家 / 電腦 / 遠端對手的格子作答結算與蛇梯移動效果
+   */
+  async resolveTurnOutcome(actor, landedTile, prevPos, isCorrect, actorLabel) {
+    const landedPos = landedTile.tileNumber;
+
+    if (landedTile.ladderTo) {
+      // 梯子格：答對爬上梯子；答錯停留在該格但不爬梯子
+      actor.position = landedPos;
+      if (isCorrect) {
+        actor.ladderCount += 1;
+        this.audio.playLadder();
+        this.hud.showCombatBanner(
+          `🪜 太神啦！${actor.faction.avatar} ${actorLabel}答對題目，成功搭上梯子直上第 #${landedTile.ladderTo} 格！`,
+          'golden',
+          3800
+        );
+        await this.sleep(400);
+        if (this.isGameOver) return;
+        actor.position = landedTile.ladderTo;
+      } else {
+        this.audio.playWrong();
+        this.hud.showCombatBanner(
+          `😅 ${actor.faction.avatar} ${actorLabel}答錯了！無緣搭上梯子，停留在第 #${landedPos} 格！`,
+          'info',
+          3200
+        );
+      }
+      return;
+    }
+
+    if (landedTile.snakeTo) {
+      // 蛇頭格：答對成功閃避並留在該格；答錯被蛇捲走滑落蛇尾
+      actor.position = landedPos;
+      if (isCorrect) {
+        this.audio.playCorrect();
+        this.hud.showCombatBanner(
+          `🛡️ 漂亮閃避！${actor.faction.avatar} ${actorLabel}答對題目避開小蛇，穩穩待在第 #${landedPos} 格！`,
+          'info',
+          3200
+        );
+      } else {
+        actor.snakeCount += 1;
+        this.audio.playSnake();
+        this.hud.showCombatBanner(
+          `🐍 慘了！${actor.faction.avatar} ${actorLabel}在蛇格答錯了，被小蛇捲走滑落至第 #${landedTile.snakeTo} 格！`,
+          'bomb',
+          3800
+        );
+        await this.sleep(400);
+        if (this.isGameOver) return;
+        actor.position = landedTile.snakeTo;
+      }
+      return;
+    }
+
+    // 普通格：答對留在該格；答錯退回原本格子
+    if (isCorrect) {
+      actor.position = landedPos;
+      this.audio.playCorrect();
+      this.hud.showCombatBanner(
+        `✅ 答對了！${actor.faction.avatar} ${actorLabel}順利待在第 #${landedPos} 格！`,
+        'info',
+        2800
+      );
+    } else {
+      this.audio.playWrong();
+      this.hud.showCombatBanner(
+        `❌ 答錯了！${actor.faction.avatar} ${actorLabel}退回原本的第 #${prevPos} 格！`,
+        'bomb',
+        3000
+      );
+      await this.animateRetreat(actor, landedPos, prevPos);
+    }
+  }
+
+  /**
+   * 電腦 AI 回合自動流程：擲骰 -> 跳步 -> 知識王判定 -> 統一蛇梯結算
    */
   runAITurn() {
     if (this.isGameOver || !this.aiSystem || this.gameMode !== 'ai') return;
@@ -689,52 +705,14 @@ class GameApp {
       if (this.isGameOver) return;
 
       const isCorrect = this.aiSystem.decideAnswer(question.difficulty);
-
       if (isCorrect) {
         aiPlayer.correctCount += 1;
-        aiPlayer.position = landedPos;
-
-        if (landedTile.ladderTo) {
-          aiPlayer.ladderCount += 1;
-          this.audio.playLadder();
-          this.hud.showCombatBanner(
-            `🪜 電腦答對了第 #${landedPos} 格【${question.categoryName}】，踩中梯子爬升至第 #${landedTile.ladderTo} 格！`,
-            'golden',
-            3500
-          );
-          await this.sleep(400);
-          if (this.isGameOver) return;
-          aiPlayer.position = landedTile.ladderTo;
-        } else if (landedTile.snakeTo) {
-          aiPlayer.snakeCount += 1;
-          this.audio.playSnake();
-          this.hud.showCombatBanner(
-            `🐍 電腦答對了第 #${landedPos} 格，但不慎踩中蛇頭滑落至第 #${landedTile.snakeTo} 格！`,
-            'info',
-            3500
-          );
-          await this.sleep(400);
-          if (this.isGameOver) return;
-          aiPlayer.position = landedTile.snakeTo;
-        } else {
-          this.audio.playCorrect();
-          this.hud.showCombatBanner(
-            `✅ 電腦答對【${question.categoryName}】題目，穩穩待在第 #${landedPos} 格！`,
-            'info',
-            2800
-          );
-        }
       } else {
         aiPlayer.wrongCount += 1;
-        this.audio.playWrong();
-        this.hud.showCombatBanner(
-          `❌ 哈哈！電腦答錯了【${question.categoryName}】題目，退回第 #${prevPos} 格！`,
-          'golden',
-          3200
-        );
-        await this.animateRetreat(aiPlayer, landedPos, prevPos);
-        if (this.isGameOver) return;
       }
+
+      await this.resolveTurnOutcome(aiPlayer, landedTile, prevPos, isCorrect, '電腦');
+      if (this.isGameOver) return;
 
       this.highlightedTileNum = null;
       this.hud.updateStats(this.myPlayer, this.opponentPlayer);

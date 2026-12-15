@@ -1933,7 +1933,38 @@ body {
   50% { transform: translateY(-3px); }
 }
 
-/* ================= 問答彈窗上方：題目類型標籤 ================= */
+/* ================= 問答彈窗上方：格子規則與題目類型標籤 ================= */
+.quiz-rule-hint {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  text-align: center;
+  border: 1.5px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+}
+
+.quiz-rule-hint.rule-ladder {
+  background: linear-gradient(135deg, #F6FFED 0%, #D9F7BE 100%);
+  border-color: #95DE64;
+  color: #237804;
+}
+
+.quiz-rule-hint.rule-snake {
+  background: linear-gradient(135deg, #FFF1F0 0%, #FFCCC7 100%);
+  border-color: #FFA39E;
+  color: #CF1322;
+}
+
+.quiz-rule-hint.rule-normal {
+  background: linear-gradient(135deg, #F0F5FF 0%, #E6F4FF 100%);
+  border-color: #91CAFF;
+  color: #0958D9;
+}
+
 .quiz-category-badge {
   display: inline-flex;
   align-items: center;

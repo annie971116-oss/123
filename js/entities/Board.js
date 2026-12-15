@@ -2,7 +2,7 @@ import { GAME_CONFIG } from '../config.js';
 import { Tile } from './Tile.js';
 
 /**
- * 蛇梯棋棋盤管理器 (100 格 10x10 蛇形排列 + SVG 蛇梯繪製引擎)
+ * 蛇梯棋棋盤管理器 (100 格 10x10 蛇形排列 + 隨機合理蛇梯配置 + SVG 蛇梯繪製引擎)
  */
 export class Board {
   constructor(containerElement, svgOverlayElement = null) {
@@ -11,9 +11,13 @@ export class Board {
     this.cols = GAME_CONFIG.GRID_COLUMNS; // 10
     this.rows = GAME_CONFIG.GRID_ROWS;    // 10
     this.totalTiles = GAME_CONFIG.TOTAL_TILES; // 100
-    this.tiles = []; // Tile[] indexed 0..99 (tileNumber 1..100)
-    this.tileMap = new Map(); // tileNumber -> Tile
+    this.tiles = [];
+    this.tileMap = new Map();
     this.currentTheme = 'all';
+
+    // 本局隨機生成的梯子與蛇配置 { startTile: endTile }
+    this.ladders = {};
+    this.snakes = {};
   }
 
   setTheme(themeId) {
@@ -22,7 +26,6 @@ export class Board {
 
   /**
    * 根據格號 (1~100) 計算 10x10 蛇形網格座標 (row: 0..9, col: 0..9)
-   * 第 1 格在左下角 (row 9, col 0)，往右至第 10 格，往上左折 11..20，依此類推至第 100 格在左上角 (row 0, col 0)
    */
   getCoordsForNumber(tileNumber) {
     const idx = tileNumber - 1;
@@ -34,36 +37,212 @@ export class Board {
   }
 
   /**
-   * 依格號計算對應知識王題目難度 (1~5 循序漸進)
+   * 依格號與主題計算合理平衡的知識王題目難度 (1~5)
+   * 「全能知識王擂台」跨五大領域，維持以 1~3 星為主的友善平衡分佈
    */
   getDifficultyForTile(tileNumber) {
-    if (tileNumber <= 20) return 1;
-    if (tileNumber <= 40) return 2;
-    if (tileNumber <= 60) return 3;
-    if (tileNumber <= 80) return 4;
+    const r = Math.random();
+
+    if (this.currentTheme === 'all') {
+      if (tileNumber <= 35) {
+        return r < 0.65 ? 1 : 2;
+      }
+      if (tileNumber <= 75) {
+        if (r < 0.35) return 1;
+        if (r < 0.80) return 2;
+        return 3;
+      }
+      if (r < 0.20) return 1;
+      if (r < 0.65) return 2;
+      if (r < 0.95) return 3;
+      return 4;
+    }
+
+    // 單一主題關卡分佈
+    if (tileNumber <= 30) {
+      return r < 0.60 ? 1 : 2;
+    }
+    if (tileNumber <= 70) {
+      if (r < 0.25) return 1;
+      if (r < 0.70) return 2;
+      return 3;
+    }
+    if (r < 0.15) return 2;
+    if (r < 0.65) return 3;
+    if (r < 0.90) return 4;
     return 5;
   }
 
   /**
-   * 生成 100 格蛇梯棋盤
+   * 洗牌輔助函式
+   */
+  shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  /**
+   * 隨機且合理生成固定數量的梯子 (7 座) 與蛇 (7 條)
+   * 規則：
+   * 1. 避開起點(1)與終點(100)，且所有起終點 28 格互不重疊
+   * 2. 跨度限制：每座梯子上升 1~3 列 (10~28 格)，每條蛇滑落 1~3 列 (10~28 格)，杜絕 10->96 等誇張跨越
+   * 3. 水平偏移 <= 3 欄，視覺線條整齊易辨識，且分散於棋盤各區域
+   */
+  generateRandomSnakesAndLadders() {
+    const ladderZones = [
+      [3, 12],
+      [13, 22],
+      [23, 34],
+      [35, 48],
+      [49, 60],
+      [61, 72],
+      [73, 84],
+    ];
+
+    const snakeZones = [
+      [14, 25],
+      [26, 38],
+      [39, 50],
+      [51, 63],
+      [64, 75],
+      [76, 88],
+      [89, 98],
+    ];
+
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const used = new Set([1, 100]);
+      const ladders = {};
+      const snakes = {};
+      let failed = false;
+
+      // 1. 生成 7 座梯子
+      for (const [minS, maxS] of ladderZones) {
+        const startCandidates = [];
+        for (let n = minS; n <= maxS; n++) {
+          if (!used.has(n)) startCandidates.push(n);
+        }
+
+        let placed = false;
+        for (const start of this.shuffleArray(startCandidates)) {
+          const sCoord = this.getCoordsForNumber(start);
+          const endCandidates = [];
+          const maxEnd = Math.min(99, start + 28);
+          for (let end = start + 10; end <= maxEnd; end++) {
+            if (used.has(end)) continue;
+            const eCoord = this.getCoordsForNumber(end);
+            const rowDiff = sCoord.row - eCoord.row; // 往上爬為正
+            const colDiff = Math.abs(sCoord.col - eCoord.col);
+            if (rowDiff >= 1 && rowDiff <= 3 && colDiff <= 3) {
+              endCandidates.push(end);
+            }
+          }
+
+          if (endCandidates.length > 0) {
+            const chosenEnd = endCandidates[Math.floor(Math.random() * endCandidates.length)];
+            ladders[start] = chosenEnd;
+            used.add(start);
+            used.add(chosenEnd);
+            placed = true;
+            break;
+          }
+        }
+
+        if (!placed) {
+          failed = true;
+          break;
+        }
+      }
+
+      if (failed) continue;
+
+      // 2. 生成 7 條蛇
+      for (const [minH, maxH] of snakeZones) {
+        const headCandidates = [];
+        for (let n = minH; n <= maxH; n++) {
+          if (!used.has(n)) headCandidates.push(n);
+        }
+
+        let placed = false;
+        for (const head of this.shuffleArray(headCandidates)) {
+          const hCoord = this.getCoordsForNumber(head);
+          const tailCandidates = [];
+          const minTail = Math.max(2, head - 28);
+          for (let tail = head - 10; tail >= minTail; tail--) {
+            if (used.has(tail)) continue;
+            const tCoord = this.getCoordsForNumber(tail);
+            const rowDiff = tCoord.row - hCoord.row; // 往下滑為正
+            const colDiff = Math.abs(hCoord.col - tCoord.col);
+            if (rowDiff >= 1 && rowDiff <= 3 && colDiff <= 3) {
+              tailCandidates.push(tail);
+            }
+          }
+
+          if (tailCandidates.length > 0) {
+            const chosenTail = tailCandidates[Math.floor(Math.random() * tailCandidates.length)];
+            snakes[head] = chosenTail;
+            used.add(head);
+            used.add(chosenTail);
+            placed = true;
+            break;
+          }
+        }
+
+        if (!placed) {
+          failed = true;
+          break;
+        }
+      }
+
+      if (!failed) {
+        return { ladders, snakes };
+      }
+    }
+
+    // 安全備援配置
+    return {
+      ladders: { ...GAME_CONFIG.LADDERS },
+      snakes: { ...GAME_CONFIG.SNAKES },
+    };
+  }
+
+  /**
+   * 生成 100 格蛇梯棋盤 (每次開局隨機配置梯子與蛇)
    */
   generate(themeId = null) {
     if (themeId) this.setTheme(themeId);
+    const { ladders, snakes } = this.generateRandomSnakesAndLadders();
+    this.ladders = ladders;
+    this.snakes = snakes;
+    this.buildTiles();
+  }
+
+  /**
+   * 依據 this.ladders / this.snakes 與難度陣列建構 100 格實體
+   */
+  buildTiles(difficulties = null) {
     this.tiles = [];
     this.tileMap.clear();
 
-    const ladderEnds = new Set(Object.values(GAME_CONFIG.LADDERS));
-    const snakeTails = new Set(Object.values(GAME_CONFIG.SNAKES));
+    const ladderEnds = new Set(Object.values(this.ladders));
+    const snakeTails = new Set(Object.values(this.snakes));
 
     for (let num = 1; num <= this.totalTiles; num++) {
       const { row, col } = this.getCoordsForNumber(num);
+      const diff = Array.isArray(difficulties) && difficulties[num - 1]
+        ? difficulties[num - 1]
+        : this.getDifficultyForTile(num);
+
       const tile = new Tile({
         tileNumber: num,
         row,
         col,
-        difficulty: this.getDifficultyForTile(num),
-        ladderTo: GAME_CONFIG.LADDERS[num] || null,
-        snakeTo: GAME_CONFIG.SNAKES[num] || null,
+        difficulty: diff,
+        ladderTo: this.ladders[num] || null,
+        snakeTo: this.snakes[num] || null,
         isLadderEnd: ladderEnds.has(num),
         isSnakeTail: snakeTails.has(num),
       });
@@ -72,12 +251,32 @@ export class Board {
     }
   }
 
+  /**
+   * 匯出本局棋盤佈局 (供線上模式房主同步給訪客)
+   */
+  exportLayout() {
+    return {
+      ladders: this.ladders,
+      snakes: this.snakes,
+      difficulties: this.tiles.map((t) => t.difficulty),
+    };
+  }
+
+  /**
+   * 匯入遠端同步的棋盤佈局 (確保雙人看到完全一致的隨機蛇梯位置與難度)
+   */
+  importLayout({ ladders, snakes, difficulties }) {
+    this.ladders = ladders || { ...GAME_CONFIG.LADDERS };
+    this.snakes = snakes || { ...GAME_CONFIG.SNAKES };
+    this.buildTiles(difficulties || null);
+  }
+
   getTileByNumber(tileNumber) {
     return this.tileMap.get(tileNumber) || null;
   }
 
   /**
-   * 在棋盤上方 SVG 圖層繪製生動立體的梯子與彎曲小蛇
+   * 在棋盤上方 SVG 圖層繪製本局隨機生成的梯子與彎曲小蛇
    */
   drawSnakesAndLaddersSVG() {
     if (!this.svgOverlay || !this.container) return;
@@ -108,7 +307,7 @@ export class Board {
     `;
 
     // 1. 繪製所有梯子 (木質暖色雙軌 + 橫階)
-    for (const [startStr, endNum] of Object.entries(GAME_CONFIG.LADDERS)) {
+    for (const [startStr, endNum] of Object.entries(this.ladders)) {
       const startNum = Number(startStr);
       const p1 = getCenter(startNum);
       const p2 = getCenter(endNum);
@@ -119,17 +318,14 @@ export class Board {
       const len = Math.hypot(dx, dy);
       if (len < 1) continue;
 
-      // 垂直於梯子方向的單位法向量
       const nx = (-dy / len) * 9;
       const ny = (dx / len) * 9;
 
-      // 兩側梯柱
       const rail1 = `<line x1="${p1.x + nx}" y1="${p1.y + ny}" x2="${p2.x + nx}" y2="${p2.y + ny}" stroke="#C87A28" stroke-width="4.5" stroke-linecap="round" />`;
       const rail2 = `<line x1="${p1.x - nx}" y1="${p1.y - ny}" x2="${p2.x - nx}" y2="${p2.y - ny}" stroke="#C87A28" stroke-width="4.5" stroke-linecap="round" />`;
       const rail1Hi = `<line x1="${p1.x + nx}" y1="${p1.y + ny}" x2="${p2.x + nx}" y2="${p2.y + ny}" stroke="#F7B750" stroke-width="1.8" stroke-linecap="round" />`;
       const rail2Hi = `<line x1="${p1.x - nx}" y1="${p1.y - ny}" x2="${p2.x - nx}" y2="${p2.y - ny}" stroke="#F7B750" stroke-width="1.8" stroke-linecap="round" />`;
 
-      // 中間橫踏階 (每 ~20px 一階)
       const steps = Math.max(3, Math.floor(len / 20));
       let rungs = '';
       for (let i = 1; i < steps; i++) {
@@ -154,7 +350,7 @@ export class Board {
     ];
 
     let sIdx = 0;
-    for (const [headStr, tailNum] of Object.entries(GAME_CONFIG.SNAKES)) {
+    for (const [headStr, tailNum] of Object.entries(this.snakes)) {
       const headNum = Number(headStr);
       const pHead = getCenter(headNum);
       const pTail = getCenter(tailNum);
@@ -181,7 +377,6 @@ export class Board {
         <g filter="url(#snl-shadow)" opacity="0.88">
           <path d="${pathD}" fill="none" stroke="${palette.body}" stroke-width="10" stroke-linecap="round" />
           <path d="${pathD}" fill="none" stroke="${palette.stripe}" stroke-width="4" stroke-dasharray="6 9" stroke-linecap="round" />
-          <!-- 可愛蛇頭 -->
           <circle cx="${pHead.x}" cy="${pHead.y}" r="9" fill="${palette.body}" stroke="#FFFFFF" stroke-width="1.5" />
           <circle cx="${pHead.x - 3}" cy="${pHead.y - 2}" r="2.2" fill="#FFFFFF" />
           <circle cx="${pHead.x + 3}" cy="${pHead.y - 2}" r="2.2" fill="#FFFFFF" />

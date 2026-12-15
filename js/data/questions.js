@@ -12125,35 +12125,32 @@ class QuestionManager {
       ? QUESTIONS.filter((q) => q.category === activeCategory)
       : QUESTIONS;
 
-    // 1. 同主題、同難度、未抽過
+    // 1. 同主題、同難度、本局未抽過且歷史未抽過
     let candidates = basePool.filter(
       (q) => q.difficulty === diff && !this.sessionUsedIds.has(q.id) && !this.historyUsedIds.has(q.id)
     );
 
-    // 2. 相鄰難度 (diff ± 1)
+    // 2. 若該難度受歷史記憶限制用盡，優先從同難度且本局未抽過的題目中抽題（避免難度跳升）
+    if (candidates.length === 0) {
+      candidates = basePool.filter(
+        (q) => q.difficulty === diff && !this.sessionUsedIds.has(q.id)
+      );
+      if (candidates.length > 0) {
+        candidates.forEach((q) => this.historyUsedIds.delete(q.id));
+        this.saveHistory();
+      }
+    }
+
+    // 3. 若本局已抽完此難度，優先搜尋相鄰難度 (diff ± 1) 且優先偏簡單
     if (candidates.length === 0) {
       candidates = basePool.filter(
         (q) => Math.abs(q.difficulty - diff) <= 1 && !this.sessionUsedIds.has(q.id) && !this.historyUsedIds.has(q.id)
       );
     }
 
-    // 3. 該主題所有未抽過
+    // 4. 該主題所有本局未抽過
     if (candidates.length === 0) {
-      candidates = basePool.filter(
-        (q) => !this.sessionUsedIds.has(q.id) && !this.historyUsedIds.has(q.id)
-      );
-    }
-
-    // 4. 重置歷史池
-    if (candidates.length === 0) {
-      this.historyUsedIds.clear();
-      this.saveHistory();
-      candidates = basePool.filter(
-        (q) => q.difficulty === diff && !this.sessionUsedIds.has(q.id)
-      );
-      if (candidates.length === 0) {
-        candidates = basePool.filter((q) => !this.sessionUsedIds.has(q.id));
-      }
+      candidates = basePool.filter((q) => !this.sessionUsedIds.has(q.id));
     }
 
     // 若依然用盡，從全題庫獲取

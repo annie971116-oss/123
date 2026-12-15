@@ -59,9 +59,9 @@ export class Tile {
     } else if (this.isFinish) {
       specialTag = `<div class="snl-badge badge-finish">👑 終點</div>`;
     } else if (this.ladderTo) {
-      specialTag = `<div class="snl-badge badge-ladder" title="答對後沿梯子爬升至第 ${this.ladderTo} 格">🪜▲${this.ladderTo}</div>`;
+      specialTag = `<div class="snl-badge badge-ladder" title="梯子格！答對題目可沿梯爬升至第 ${this.ladderTo} 格，答錯則停留本格">🪜▲${this.ladderTo}</div>`;
     } else if (this.snakeTo) {
-      specialTag = `<div class="snl-badge badge-snake" title="蛇頭陷阱！停留此格將滑落至第 ${this.snakeTo} 格">🐍▼${this.snakeTo}</div>`;
+      specialTag = `<div class="snl-badge badge-snake" title="蛇頭格！答對題目可閃避小蛇停留本格，答錯將滑落至第 ${this.snakeTo} 格">🐍▼${this.snakeTo}</div>`;
     }
 
     // 棋子顯示
